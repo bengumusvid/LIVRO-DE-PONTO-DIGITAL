@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="pt"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Administração · Livro de ponto Digital</title>
+<style>
+:root{--bg:#f5f6f8;--fg:#1c1e21;--card:#fff;--ac:#1f6feb;--ok:#1a7f37;--bad:#cf222e;--warn:#b7791f;--mut:#6b7280}
+@media(prefers-color-scheme:dark){:root{--bg:#15171a;--fg:#e6e8eb;--card:#1f2226;--ac:#58a6ff;--ok:#3fb950;--bad:#f85149;--warn:#e3b341;--mut:#9aa3ad}}
+*{box-sizing:border-box}
+body{margin:0;font:16px system-ui,sans-serif;background:var(--bg);color:var(--fg)}
+main{max-width:980px;margin:0 auto;padding:12px}
+h1{font-size:1.3rem;margin:6px 0}
+.card{background:var(--card);border-radius:12px;padding:14px;margin:10px 0}
+button,input{font:inherit;padding:8px 12px;border-radius:8px;border:1px solid #8886;background:var(--card);color:var(--fg)}
+button{cursor:pointer}
+button.p{background:var(--ac);color:#fff;border-color:transparent}
+button.d{color:var(--bad)}
+input{width:100%}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sp{justify-content:space-between}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px}
+.k{background:var(--card);border-radius:12px;padding:12px}
+.k b{display:block;font-size:1.6rem}
+.s{color:var(--mut);font-size:.88rem}
+.tag{display:inline-block;padding:2px 10px;border-radius:999px;font-size:.8rem;font-weight:600;color:#fff}
+.t-ok{background:var(--ok)}.t-warn{background:var(--warn)}.t-bad{background:var(--bad)}.t-off{background:#6b7280}
+.cl{border-top:1px solid #8883;padding:12px 0}.cl:first-child{border-top:0}
+code{background:#8882;padding:2px 6px;border-radius:6px;letter-spacing:1px}
+.bad{color:var(--bad)}.ok{color:var(--ok)}
+.f button.on{background:var(--ac);color:#fff;border-color:transparent}
+.dlgb{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center;z-index:99;padding:16px}
+.dlg{background:var(--card);border-radius:16px;padding:20px;width:100%;max-width:380px;max-height:90vh;overflow:auto}
+.dlg h3{margin:0 0 10px}.dlg label{display:block;margin:8px 0 2px;font-size:.9rem;color:var(--mut)}
+.dlg p{margin:6px 0}
+</style></head><body><main>
+
+<div id="login" class="card" style="max-width:380px;margin:40px auto">
+  <h1>Administração</h1>
+  <div class="s" style="margin-bottom:10px">Livro de ponto Digital · acesso do administrador</div>
+  <input id="le" type="email" placeholder="E-mail" autocomplete="username" style="margin-bottom:8px">
+  <input id="lp" type="password" placeholder="Senha" autocomplete="current-password" style="margin-bottom:10px">
+  <button id="lb" class="p" style="width:100%">Entrar</button>
+  <div id="lm" class="s bad" style="margin-top:8px;min-height:1.2em"></div>
+</div>
+
+<div id="main" hidden>
+  <div class="row sp"><h1>Administração · Livro de ponto Digital</h1><button id="out">Sair</button></div>
+  <div class="s">Aqui só vê clientes, validade, pagamentos e quantos aparelhos usam a app. Nunca vê dados de funcionários nem presenças.</div>
+  <div id="sum" class="grid" style="margin-top:10px"></div>
+  <div class="card">
+    <div class="row sp"><b>Clientes</b><button id="novo" class="p">+ Novo cliente</button></div>
+    <div class="row f" style="margin:10px 0">
+      <button data-f="todos" class="on">Todos</button><button data-f="avencer">A vencer</button><button data-f="expirado">Expirados</button><button data-f="cancelado">Cancelados</button>
+    </div>
+    <input id="q" placeholder="Procurar cliente..." style="margin-bottom:6px">
+    <div id="lst"></div>
+  </div>
+  <div id="msg" class="s"></div>
+</div>
+
+<script>
+const SB_URL='https://lbjvdugasuzprrliikns.supabase.co',SB_KEY='sb_publishable_JqMDlObBFlfrxmimtrplfA_wrZTxw-m',ADM='horacioeduardo1111@gmail.com',SK='adm_sess';
+const $=id=>document.getElementById(id),p2=n=>String(n).padStart(2,'0');
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ymd=d=>d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate());
+const parse=s=>{const a=String(s).split('-').map(Number);return new Date(a[0],a[1]-1,a[2])};
+const br=s=>s?String(s).split('-').reverse().join('/'):'-';
+const daysTo=s=>Math.round((parse(s)-parse(ymd(new Date())))/864e5);
+const mt=v=>Number(v||0).toLocaleString('pt-PT')+' MT';
+function addMonths(s,n){const d=parse(s),day=d.getDate();d.setDate(1);d.setMonth(d.getMonth()+n);const last=new Date(d.getFullYear(),d.getMonth()+1,0).getDate();d.setDate(Math.min(day,last));return ymd(d)}
+function gen(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=new Uint8Array(10);crypto.getRandomValues(r);return Array.from(r).map(x=>A[x%A.length]).join('')}
+const fmtCode=c=>String(c).replace(/(.{5})(?=.)/g,'$1-');
+
+let S=null,CL=[],AP={},PG=[],FIL='todos';
+try{S=JSON.parse(localStorage.getItem(SK))}catch(e){}
+
+async function sbf(path,o,tok){
+  o=o||{};
+  const h=Object.assign({apikey:SB_KEY,'Content-Type':'application/json'},tok?{Authorization:'Bearer '+tok}:{},o.headers);
+  const r=await fetch(SB_URL+path,Object.assign({},o,{headers:h}));
+  let j=null;try{j=await r.json()}catch(e){}
+  if(!r.ok)throw new Error((j&&(j.msg||j.error_description||j.message||j.error))||('Erro '+r.status));
+  return j}
+function saveS(j){S={at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000-60000,email:j.user.email};
+  try{localStorage.setItem(SK,JSON.stringify(S))}catch(e){}}
+async function tok(){
+  if(!S)throw new Error('Entre primeiro.');
+  if(Date.now()>S.exp){try{saveS(await sbf('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:S.rt})}))}
+    catch(e){sair();throw e}}
+  return S.at}
+function sair(){S=null;try{localStorage.removeItem(SK)}catch(e){}$('main').hidden=true;$('login').hidden=false}
+
+function dlg(title,fields,o){o=o||{};return new Promise(res=>{
+  const b=document.createElement('div');b.className='dlgb';
+  const d=document.createElement('div');d.className='dlg';
+  const h=document.createElement('h3');h.textContent=title;d.appendChild(h);
+  if(o.msg){const p=document.createElement('p');p.style.whiteSpace='pre-wrap';p.textContent=o.msg;d.appendChild(p)}
+  const ins={};
+  (fields||[]).forEach(f=>{const l=document.createElement('label');l.textContent=f.l;const i=document.createElement('input');i.type=f.t||'text';i.value=f.v==null?'':f.v;if(f.t==='number')i.step='any';l.appendChild(i);d.appendChild(l);ins[f.k]=i});
+  const r=document.createElement('div');r.className='row';r.style.cssText='justify-content:flex-end;margin-top:14px';
+  const end=v=>{b.remove();res(v)};
+  if(!o.info){const c=document.createElement('button');c.textContent='Cancelar';c.onclick=()=>end(null);r.appendChild(c)}
+  const k=document.createElement('button');k.className='p';k.textContent=o.ok||'OK';
+  k.onclick=()=>{if(o.info||!fields||!fields.length)return end(true);const v={};for(const x in ins)v[x]=ins[x].value.trim();end(v)};
+  r.appendChild(k);d.appendChild(r);b.appendChild(d);document.body.appendChild(b);
+  const f=d.querySelector('input');if(f)f.focus();else k.focus();
+})}
+const info=(t,m)=>dlg(t,null,{msg:m,info:1});
+const yn=(t,m,ok)=>dlg(t,null,{msg:m,ok:ok||'Sim'});
+
+function st(c){
+  if(c.estado==='cancelado')return{k:'cancelado',t:'Cancelado',c:'t-off'};
+  const d=daysTo(c.valido_ate);
+  if(d<0)return{k:'expirado',t:'Expirado',c:'t-bad',d};
+  if(d<=7)return{k:'avencer',t:'A vencer',c:'t-warn',d};
+  return{k:'ativo',t:'Ativo',c:'t-ok',d}}
+
+async function load(){
+  const t=await tok();
+  const r=await Promise.all([
+    sbf('/rest/v1/clientes?select=*&order=nome',{},t),
+    sbf('/rest/v1/aparelhos?select=cliente_id,ultimo_uso',{},t),
+    sbf('/rest/v1/pagamentos?select=cliente_id,valor,pago_em',{},t)]);
+  CL=r[0];AP={};
+  r[1].forEach(x=>{const o=AP[x.cliente_id]||(AP[x.cliente_id]={n:0,n30:0});o.n++;if(Date.now()-new Date(x.ultimo_uso)<30*864e5)o.n30++});
+  PG=r[2];draw()}
+
+function draw(){
+  const S2=CL.map(st);
+  const cnt=k=>S2.filter(x=>x.k===k).length;
+  const mes=ymd(new Date()).slice(0,7);
+  const rec=PG.filter(x=>String(x.pago_em).slice(0,7)===mes).reduce((a,x)=>a+Number(x.valor||0),0);
+  const ap=Object.values(AP).reduce((a,x)=>a+x.n,0),ap30=Object.values(AP).reduce((a,x)=>a+x.n30,0);
+  $('sum').innerHTML=[['Clientes',CL.length],['Ativos',cnt('ativo')+cnt('avencer')],['A vencer (7 dias)',cnt('avencer')],['Expirados',cnt('expirado')],['Cancelados',cnt('cancelado')],['Aparelhos / pessoas',ap+' ('+ap30+' em 30 dias)'],['Recebido este mês',mt(rec)]]
+    .map(x=>'<div class="k"><span class="s">'+x[0]+'</span><b style="font-size:'+(String(x[1]).length>8?'1.05rem':'1.6rem')+'">'+esc(x[1])+'</b></div>').join('');
+  const q=$('q').value.trim().toLowerCase();
+  const L=CL.filter(c=>{const s=st(c).k;return(FIL==='todos'||(FIL==='avencer'?s==='avencer':s===FIL))&&(!q||(c.nome+' '+(c.contacto||'')).toLowerCase().includes(q))});
+  L.sort((a,b)=>a.valido_ate<b.valido_ate?-1:1);
+  $('lst').innerHTML=L.length?L.map(c=>{const s=st(c),a=AP[c.id]||{n:0,n30:0};
+    const quando=s.k==='cancelado'?'':(s.d<0?' · terminou há '+(-s.d)+' dia(s)':s.d===0?' · termina hoje':' · faltam '+s.d+' dia(s)');
+    return '<div class="cl"><div class="row sp"><b>'+esc(c.nome)+'</b><span class="tag '+s.c+'">'+s.t+'</span></div>'
+    +'<div class="s">'+esc(c.contacto||'sem contacto')+' · '+esc(c.plano||'')+' · '+mt(c.valor)+'</div>'
+    +'<div class="s">Código: <code>'+esc(fmtCode(c.codigo))+'</code></div>'
+    +'<div class="s">Válido até <b>'+br(c.valido_ate)+'</b>'+quando+'</div>'
+    +'<div class="s">Aparelhos: '+a.n+' ('+a.n30+' em 30 dias) · Último uso: '+(c.ultimo_uso?new Date(c.ultimo_uso).toLocaleString('pt-PT'):'nunca')+'</div>'
+    +'<div class="row" style="margin-top:8px"><button class="p" data-a="pay" data-id="'+c.id+'">Registar pagamento</button>'
+    +'<button data-a="cob" data-id="'+c.id+'">Cobrar (WhatsApp)</button>'
+    +(c.estado==='cancelado'?'<button data-a="rea" data-id="'+c.id+'">Reativar</button>':'<button class="d" data-a="can" data-id="'+c.id+'">Cancelar</button>')
+    +'<button data-a="edt" data-id="'+c.id+'">Editar</button><button data-a="his" data-id="'+c.id+'">Pagamentos</button><button class="d" data-a="del" data-id="'+c.id+'">Apagar</button></div></div>'}).join('')
+    :'<div class="s" style="padding:12px 0">Nenhum cliente nesta lista.</div>'}
+
+function say(t,bad){const m=$('msg');m.textContent=t||'';m.className='s '+(bad?'bad':'ok')}
+async function patch(id,body){const t=await tok();await sbf('/rest/v1/clientes?id=eq.'+id,{method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify(body)},t)}
+
+$('lst').onclick=async ev=>{
+  const b=ev.target.closest('button');if(!b)return;
+  const c=CL.find(x=>x.id===b.dataset.id);if(!c)return;const a=b.dataset.a;
+  try{
+  if(a==='pay'){
+    const v=await dlg('Registar pagamento · '+c.nome,[{k:'valor',l:'Valor pago (MT)',t:'number',v:c.valor||0},{k:'meses',l:'Meses pagos',t:'number',v:1},{k:'nota',l:'Nota (opcional)',v:''}],{ok:'Registar'});
+    if(!v)return;const m=parseInt(v.meses,10);
+    if(!(m>=1&&m<=36))return info('Meses inválidos','Indique entre 1 e 36 meses.');
+    const hoje=ymd(new Date()),base=c.valido_ate>hoje?c.valido_ate:hoje,ate=addMonths(base,m),t=await tok();
+    await sbf('/rest/v1/pagamentos',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({cliente_id:c.id,valor:Number(v.valor)||0,ate,nota:v.nota||null})},t);
+    await patch(c.id,{valido_ate:ate,estado:'ativo'});say('Pagamento registado. Válido até '+br(ate)+'.');await load()}
+  else if(a==='cob'){
+    let n=String(c.contacto||'').replace(/\D/g,'');if(!n)return info('Sem contacto','Este cliente não tem número. Use Editar para o juntar.');
+    if(n.length===9&&n[0]==='8')n='258'+n;
+    const d=daysTo(c.valido_ate);
+    const msg='Olá '+c.nome+', a subscrição do Livro de ponto Digital '+(d<0?'terminou em ':'termina em ')+br(c.valido_ate)+'. Valor: '+mt(c.valor)+'. Obrigado.';
+    window.open('https://wa.me/'+n+'?text='+encodeURIComponent(msg),'_blank')}
+  else if(a==='can'){if(await yn('Cancelar '+c.nome+'?','A app deste cliente fica bloqueada na próxima vez que ligar à internet. Os dados dele não são apagados.','Cancelar acesso')){await patch(c.id,{estado:'cancelado'});say('Cliente cancelado.');await load()}}
+  else if(a==='rea'){if(await yn('Reativar '+c.nome+'?',c.valido_ate<ymd(new Date())?'A validade já passou. Depois de reativar, registe um pagamento para dar mais tempo.':'O cliente volta a ter acesso.','Reativar')){await patch(c.id,{estado:'ativo'});say('Cliente reativado.');await load()}}
+  else if(a==='edt'){
+    const v=await dlg('Editar · '+c.nome,[{k:'nome',l:'Nome do cliente',v:c.nome},{k:'contacto',l:'Contacto (telefone)',v:c.contacto||''},{k:'valor',l:'Valor por mês (MT)',t:'number',v:c.valor||0},{k:'valido_ate',l:'Válido até',t:'date',v:c.valido_ate}],{ok:'Guardar'});
+    if(!v)return;if(!v.nome||!v.valido_ate)return info('Faltam dados','Nome e validade são obrigatórios.');
+    await patch(c.id,{nome:v.nome,contacto:v.contacto||null,valor:Number(v.valor)||0,valido_ate:v.valido_ate});say('Guardado.');await load()}
+  else if(a==='his'){
+    const t=await tok(),r=await sbf('/rest/v1/pagamentos?select=valor,pago_em,ate,nota&cliente_id=eq.'+c.id+'&order=pago_em.desc',{},t);
+    await info('Pagamentos · '+c.nome,r.length?r.map(x=>br(x.pago_em)+' · '+mt(x.valor)+' · até '+br(x.ate)+(x.nota?' · '+x.nota:'')).join('\n'):'Ainda sem pagamentos.')}
+  else if(a==='del'){if(await yn('Apagar '+c.nome+'?','Apaga o cliente e o histórico de pagamentos. Não dá para desfazer. Para só bloquear o acesso, use Cancelar.','Apagar')){const t=await tok();await sbf('/rest/v1/clientes?id=eq.'+c.id,{method:'DELETE',headers:{Prefer:'return=minimal'}},t);say('Cliente apagado.');await load()}}
+  }catch(e){say(navigator.onLine?e.message:'Sem internet.',1)}
+};
+
+$('novo').onclick=async()=>{
+  const v=await dlg('Novo cliente',[{k:'nome',l:'Nome do cliente (dono do livro de ponto)',v:''},{k:'contacto',l:'Contacto (telefone)',v:''},{k:'valor',l:'Valor por mês (MT)',t:'number',v:''},{k:'meses',l:'Meses de acesso inicial',t:'number',v:1}],{ok:'Criar'});
+  if(!v)return;const m=parseInt(v.meses,10);
+  if(!v.nome)return info('Falta o nome','Escreva o nome do cliente.');
+  if(!(m>=0&&m<=36))return info('Meses inválidos','Indique entre 0 e 36 meses.');
+  try{const t=await tok(),codigo=gen(),ate=addMonths(ymd(new Date()),m);
+    await sbf('/rest/v1/clientes',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({nome:v.nome,contacto:v.contacto||null,valor:Number(v.valor)||0,codigo,valido_ate:ate})},t);
+    await load();
+    await info('Cliente criado','Código de ativação:\n\n'+fmtCode(codigo)+'\n\nDê este código ao cliente. Válido até '+br(ate)+'.')}
+  catch(e){say(navigator.onLine?e.message:'Sem internet.',1)}
+};
+document.querySelectorAll('.f button').forEach(b=>b.onclick=()=>{FIL=b.dataset.f;document.querySelectorAll('.f button').forEach(x=>x.classList.toggle('on',x===b));draw()});
+$('q').oninput=draw;$('out').onclick=sair;
+
+async function entrar(){
+  const email=$('le').value.trim().toLowerCase(),password=$('lp').value;$('lm').textContent='';
+  if(!email||!password)return;
+  if(email!==ADM){$('lm').textContent='Esta conta não é de administrador.';return}
+  try{$('lm').textContent='A ligar...';saveS(await sbf('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password})}));
+    $('lp').value='';$('lm').textContent='';abrir()}
+  catch(e){$('lm').textContent=navigator.onLine?e.message:'Sem internet.'}}
+$('lb').onclick=entrar;$('lp').onkeydown=e=>{if(e.key==='Enter')entrar()};
+async function abrir(){$('login').hidden=true;$('main').hidden=false;try{await load()}catch(e){say(navigator.onLine?e.message:'Sem internet.',1)}}
+if(S&&S.email&&S.email.toLowerCase()===ADM)abrir();
+</script></main></body></html>
