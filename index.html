@@ -55,8 +55,8 @@ table.ft{min-width:420px}table.ft td,table.ft th{font-size:1rem;padding:7px}
 <header id="hd" class="card hd"></header>
 <div class="row np"><div><div id="clock"></div><div id="day" class="s"></div></div><button id="adm" class="g">Chefe</button></div>
 <div id="msg" class="card" hidden></div>
-<div id="app"></div>
 <div id="cloud" class="card np" hidden></div>
+<div id="app"></div>
 </main>
 <script>
 const K='ponto_v2';
@@ -507,19 +507,51 @@ $('cover').onclick=ev=>{if(!AUTH||ev.target.id==='inst')return;$('cover').remove
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();ip=e;showInst()});
 $('inst').onclick=()=>{if(AUTH&&ip){ip.prompt();ip=null;$('inst').hidden=true}};
 addEventListener('appinstalled',()=>{$('inst').hidden=true});
+const LK='ponto_lic',DK='ponto_dev',MK='ponto_lm';
+function devId(){let d=null;try{d=localStorage.getItem(DK)}catch(e){}
+  if(!d){d=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2));try{localStorage.setItem(DK,d)}catch(e){}}return d}
+async function licCheck(code){
+  const r=await fetch(SB_URL+'/rest/v1/rpc/verificar_licenca',{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify({p_codigo:code,p_aparelho:devId()})});
+  if(!r.ok)throw new Error('http');return r.json()}
+const licMsg=j=>j.motivo==='cancelado'?'Acesso cancelado. Contacte o fornecedor da app.':j.motivo==='expirado'?'A subscrição terminou em '+String(j.valido_ate||'').split('-').reverse().join('/')+'. Contacte o fornecedor para renovar.':'Código errado.';
+async function licBg(){
+  let L=null;try{L=JSON.parse(localStorage.getItem(LK))}catch(e){}if(!L||!L.c)return;
+  try{const j=await licCheck(L.c);
+    if(j&&j.ok){L.u=j.valido_ate;L.n=j.nome;try{localStorage.setItem(LK,JSON.stringify(L))}catch(e){}}
+    else if(j&&j.motivo){try{localStorage.removeItem(LK);localStorage.setItem(MK,licMsg(j))}catch(e){}location.reload()}}
+  catch(e){}}
 async function tryAct(){
   const m=$('accm'),now=Date.now();let f=0,u=0;
   try{f=+localStorage.getItem('ponto_f')||0;u=+localStorage.getItem('ponto_u')||0}catch(e){}
   if(now<u){m.textContent='Muitas tentativas. Aguarde '+Math.ceil((u-now)/1000)+' s.';return}
   if(!(window.crypto&&crypto.subtle)){m.textContent='Abra o link por https (endereço do site).';return}
-  const ok=(await hsh($('acc').value))===AH;
-  if(ok){try{localStorage.setItem('ponto_auth',AH);localStorage.removeItem('ponto_f');localStorage.removeItem('ponto_u')}catch(e){}
-    $('acc').value='';m.textContent='';unlock()}
+  const code=$('acc').value.trim();if(!code)return;
+  let ok=false,j=null;
+  if((await hsh(code))===AH){ok=true;try{localStorage.setItem('ponto_auth',AH)}catch(e){}}
+  else{m.textContent='A verificar...';
+    try{j=await licCheck(code)}catch(e){m.textContent=navigator.onLine?'Não foi possível verificar. Tente outra vez.':'Sem internet. Ligue-se à internet para ativar.';return}
+    if(j&&j.ok){ok=true;try{localStorage.setItem(LK,JSON.stringify({c:code,u:j.valido_ate,n:j.nome}))}catch(e){}}}
+  if(ok){try{localStorage.removeItem('ponto_f');localStorage.removeItem('ponto_u');localStorage.removeItem(MK)}catch(e){}
+    $('acc').value='';m.textContent='';unlock();if(j){licBg();setInterval(licBg,3600000)}}
+  else if(j&&(j.motivo==='cancelado'||j.motivo==='expirado')){m.textContent=licMsg(j);$('acc').value=''}
   else{f++;let w=0;if(f>=5){w=60000*Math.min(f-4,30)}
     try{localStorage.setItem('ponto_f',f);if(w)localStorage.setItem('ponto_u',now+w)}catch(e){}
     m.textContent=w?'Muitas tentativas. Aguarde '+(w/1000)+' s.':'Código errado.';$('acc').value=''}
 }
 $('actb').onclick=tryAct;$('acc').onkeydown=e=>{if(e.key==='Enter')tryAct()};
-(function(){let a=null;try{a=localStorage.getItem('ponto_auth')}catch(e){}
-  if(a===AH)unlock();else $('lock').hidden=false})();
+(function(){
+  let a=null,L=null,lm='';
+  try{a=localStorage.getItem('ponto_auth');L=JSON.parse(localStorage.getItem(LK));lm=localStorage.getItem(MK)||''}catch(e){}
+  const showLock=t=>{$('lock').hidden=false;if(t)$('accm').textContent=t};
+  const hoje=ymd(new Date());
+  if(a===AH){unlock();return}
+  if(L&&L.c&&L.u>=hoje){unlock();licBg();setInterval(licBg,3600000);return}
+  if(L&&L.c){
+    licCheck(L.c).then(j=>{
+      if(j&&j.ok){L.u=j.valido_ate;try{localStorage.setItem(LK,JSON.stringify(L))}catch(e){}unlock();setInterval(licBg,3600000)}
+      else{try{localStorage.removeItem(LK)}catch(e){}showLock(j&&j.motivo?licMsg(j):'Código errado.')}
+    }).catch(()=>showLock('A subscrição terminou ou não foi possível verificar. Ligue-se à internet e tente outra vez.'));
+    return}
+  showLock(lm)
+})();
 </script></body></html>
