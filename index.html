@@ -44,6 +44,13 @@ table.ft{min-width:420px}table.ft td,table.ft th{font-size:1rem;padding:7px}
 #cover button{font-size:1.1rem;padding:12px 38px;border-radius:999px;background:#1fa339;box-shadow:0 4px 18px #0006}
 #lock{text-align:center;cursor:default}#lock input{width:min(300px,80vw);box-sizing:border-box;margin-bottom:8px;text-align:center}
 @media print{#cover{display:none!important}}
+#dlgb{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center;z-index:99999;padding:16px}
+#dlg{background:var(--card);color:var(--fg);border-radius:16px;padding:20px;width:100%;max-width:340px;box-shadow:0 8px 30px #0006}
+#dlg h3{margin:0 0 12px;font-size:1.15rem}
+#dlg p{margin:0 0 12px;white-space:pre-wrap}
+#dlg input{width:100%;box-sizing:border-box;margin-bottom:14px}
+#dlg .bt{display:flex;justify-content:flex-end;gap:10px}
+#dlg .bt button{border:0;background:none;color:var(--ac);font-weight:600;padding:8px 12px}
 </style></head><body><div id="cover" role="button" aria-label="Entrar"><div id="lock" hidden><div class="s" style="color:#fff;opacity:.9;margin-bottom:8px">Aparelho não autorizado. Introduza o código de ativação.</div><input id="acc" type="password" autocomplete="off" placeholder="Código de ativação"><button type="button" id="actb">Ativar aparelho</button><div id="accm" style="color:#ffd7d7;margin-top:8px;min-height:1.2em"></div></div><button type="button" id="ent" hidden>Entrar</button><button type="button" id="inst" hidden style="position:absolute;bottom:4vh;background:#fff;color:#0a4a82;font-size:.95rem;padding:9px 22px;border-radius:999px;border:0">Instalar no ecrã</button></div><main>
 <header id="hd" class="card hd"></header>
 <div class="row np"><div><div id="clock"></div><div id="day" class="s"></div></div><button id="adm" class="g">Chefe</button></div>
@@ -81,6 +88,27 @@ const nm=d=>d.getHours()*60+d.getMinutes();
 const fmt=m=>p2(Math.floor(m/60))+':'+p2(Math.round(m%60));
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const $=id=>document.getElementById(id);
+const TT='Livro de ponto Digital';
+function dlg(o){return new Promise(res=>{
+  const b=document.createElement('div');b.id='dlgb';
+  const d=document.createElement('div');d.id='dlg';d.setAttribute('role','dialog');
+  const h=document.createElement('h3');h.textContent=TT;d.appendChild(h);
+  const p=document.createElement('p');p.textContent=o.msg;d.appendChild(p);
+  let i=null;
+  if(o.input){i=document.createElement('input');i.type=o.type||'text';i.value=o.def||'';i.autocomplete='off';if(o.type==='password')i.inputMode='numeric';d.appendChild(i)}
+  const r=document.createElement('div');r.className='bt';
+  const c=document.createElement('button');c.type='button';c.textContent=o.no||'Cancelar';
+  const k=document.createElement('button');k.type='button';k.textContent=o.yes||'OK';
+  r.appendChild(c);r.appendChild(k);d.appendChild(r);b.appendChild(d);document.body.appendChild(b);
+  const end=v=>{b.remove();res(v)};
+  c.onclick=()=>end(o.input?null:false);
+  k.onclick=()=>end(o.input?i.value:true);
+  if(i){i.onkeydown=e=>{if(e.key==='Enter')k.click();if(e.key==='Escape')c.click()};i.focus();i.select()}
+  else k.focus();
+})}
+const ask=(msg,def,type)=>dlg({msg,input:1,def,type});
+const yn=(msg,yes,no)=>dlg({msg,yes,no});
+
 const pn=id=>(D.emps.find(e=>e.id===id)||{name:'?'}).name;
 const live=()=>D.emps.filter(e=>!e.gone);
 const tu=e=>D.turnos.filter(u=>u.esc===e);
@@ -323,7 +351,7 @@ function presPdf(){pdfTable('Relatório de presenças (total)','Todos os registo
 
 function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([type==='text/csv'?'\ufeff'+text:text],{type}));a.download=name;a.click()}
 
-$('app').onclick=ev=>{
+$('app').onclick=async ev=>{
   const b=ev.target.closest('button');if(!b)return;
   const a=b.dataset.a,id=b.dataset.id,eid=sc==='all'?escV:sc;
   if(a==='in'||a==='out')return mark(id,a);
@@ -332,9 +360,9 @@ $('app').onclick=ev=>{
   if(a==='w0'){wk=0;renderAdmin()}
   if(a==='rl1'||a==='rl2'){D.hdr['l'+a[2]]='';save();hdr()}
   if(a==='pr')window.print();
-  if(a==='rst'&&confirm('Repor os textos originais?')){D.lbl={};D.fn=FN.slice();D.nd=ND.slice();save();renderAdmin()}
-  if(a==='delr'&&confirm('Apagar este registo? Se houver nome na escala, a falta volta a aparecer.')){const q=id.split('|');delete D.rec[q[0]][q[1]];sync();renderAdmin()}
-  if(a==='cp'&&confirm('Copiar a escala da semana anterior para esta semana?')){
+  if(a==='rst'&&await yn('Repor os textos originais?')){D.lbl={};D.fn=FN.slice();D.nd=ND.slice();save();renderAdmin()}
+  if(a==='delr'&&await yn('Apagar este registo? Se houver nome na escala, a falta volta a aparecer.')){const q=id.split('|');delete D.rec[q[0]][q[1]];sync();renderAdmin()}
+  if(a==='cp'&&await yn('Copiar a escala da semana anterior para esta semana?')){
     const n=new Date(),t=ymd(n);
     for(let i=0;i<7;i++){const d=new Date(n.getFullYear(),n.getMonth(),n.getDate()-((n.getDay()+6)%7)+7*wk+i),k=ymd(d),kp=ymd(new Date(d.getFullYear(),d.getMonth(),d.getDate()-7));
       if(sc!=='all'&&k<t)continue;
@@ -342,20 +370,20 @@ $('app').onclick=ev=>{
     save();renderAdmin();
   }
   if(a==='addt'){const E=D.escalas.find(x=>x.id===id);if(!E)return;
-    const n=(prompt('Nome do turno (ex.: Manhã):')||'').trim();if(!n)return;
-    const st=(prompt('Hora de início (HH:MM):','08:00')||'').trim(),en2=(prompt('Hora de fim (HH:MM):','12:00')||'').trim();
+    const n=((await ask('Nome do turno (ex.: Manhã):'))||'').trim();if(!n)return;
+    const st=((await ask('Hora de início (HH:MM):','08:00'))||'').trim(),en2=((await ask('Hora de fim (HH:MM):','12:00'))||'').trim();
     const ok=x=>/^([01]\d|2[0-3]):[0-5]\d$/.test(x);
     if(!ok(st)||!ok(en2)||mins(en2)<=mins(st))return say('Horas inválidas. Use HH:MM e o fim depois do início.',1);
     const nid='t'+Date.now();D.turnos.push({id:nid,esc:id,name:n,start:st,end:en2,pre:30});D.week[nid]={};
     save();sync();say('Turno adicionado. Pode alterar os horários na tabela.');renderAdmin()}
   if(a==='delt'){const u=D.turnos.find(x=>x.id===id);if(!u)return;
-    if(!confirm('Remover o turno "'+u.name+'"? Os registos e a escala deste turno também serão apagados. Exporte o CSV antes, se precisar.'))return;
+    if(!await yn('Remover o turno "'+u.name+'"? Os registos e a escala deste turno também serão apagados. Exporte o CSV antes, se precisar.'))return;
     D.turnos=D.turnos.filter(x=>x.id!==id);delete D.week[id];
     Object.keys(D.rec).forEach(k=>{delete D.rec[k][id];if(!Object.keys(D.rec[k]).length)delete D.rec[k]});
     Object.keys(D.esc).forEach(k=>{if(D.esc[k])delete D.esc[k][id]});
     save();sync();renderAdmin()}
-  if(a==='adde'&&sc==='all'){const n=(prompt('Nome da nova escala:')||'').trim();if(!n)return;
-    const nid='e'+Date.now(),nl=!confirm('Mostrar também os dias da semana na língua local nesta escala? OK = sim, Cancelar = não');
+  if(a==='adde'&&sc==='all'){const n=((await ask('Nome da nova escala:'))||'').trim();if(!n)return;
+    const nid='e'+Date.now(),nl=!(await yn('Mostrar também os dias da semana na língua local nesta escala?','Sim','Não'));
     let pin;do{pin=String(1000+Math.floor(Math.random()*9000))}while(pin===D.pin||Object.values(D.pins).includes(pin));
     D.escalas.push({id:nid,name:n,nl});D.pins[nid]=pin;
     const tid='t'+Date.now()+'x';D.turnos.push({id:tid,esc:nid,name:'Turno 1',start:'08:00',end:'12:00',pre:30});D.week[tid]={};
@@ -363,11 +391,11 @@ $('app').onclick=ev=>{
   if(a==='dele'&&sc==='all'){
     if(D.escalas.length<2)return say('Tem de existir pelo menos uma escala.',1);
     if(tu(id).length)return say('Remova primeiro os turnos desta escala.',1);
-    if(!confirm('Remover esta escala?'))return;
+    if(!await yn('Remover esta escala?'))return;
     D.escalas=D.escalas.filter(x=>x.id!==id);delete D.pins[id];if(escV===id)escV=D.escalas[0].id;
     save();sync();renderAdmin()}
-  if(a==='addp'){const n=(prompt('Nome da pessoa:')||'').trim();if(n){D.emps.push({id:'p'+Date.now(),name:n});save();renderAdmin()}}
-  if(a==='delp'&&confirm('Remover pessoa? O histórico fica guardado.')){D.emps.find(e=>e.id===id).gone=1;Object.values(D.week).forEach(w=>{for(const d in w)if(w[d]===id)w[d]=''});save();renderAdmin()}
+  if(a==='addp'){const n=((await ask('Nome da pessoa:'))||'').trim();if(n){D.emps.push({id:'p'+Date.now(),name:n});save();renderAdmin()}}
+  if(a==='delp'&&await yn('Remover pessoa? O histórico fica guardado.')){D.emps.find(e=>e.id===id).gone=1;Object.values(D.week).forEach(w=>{for(const d in w)if(w[d]===id)w[d]=''});save();renderAdmin()}
   if(a==='csv'){let c='Dia;Escala;Turno;Nome;Entrada;Saida;Estado\n';Object.keys(D.rec).sort().forEach(k=>D.turnos.forEach(u=>{const r=D.rec[k][u.id];if(r)c+=[k,en(u.esc),u.name,pn(r.emp),r.in||'',r.out||'',r.st==='F'?'Falta':r.out?'Presente':r.st==='S'?'Saida em falta':'Em servico'].join(';')+'\n'}));dl('presencas.csv',c,'text/csv')}
   if(a==='fcsv'){const F=faltasData(sc==='all'?D.escalas:D.escalas.filter(E=>E.id===sc));
     let c='Nome;Periodo;Dia '+F.ref+';Semana '+F.w1+' a '+F.w2+';Mes '+F.mo+';Ano '+F.yr+';Dias de falta no mes\n';
@@ -401,9 +429,9 @@ $('app').onchange=ev=>{
   else return;
   save();
 };
-$('adm').onclick=()=>{
+$('adm').onclick=async()=>{
   if(sc){sc=null;say('');return render()}
-  const p=prompt('PIN:');if(p===null)return;
+  const p=await ask('PIN:','','password');if(p===null)return;
   if(p===D.pin)sc='all';
   else{const E=D.escalas.find(x=>D.pins[x.id]===p);if(E)sc=E.id}
   if(sc){say('');wk=0;render()}else say('PIN errado.',1);
@@ -451,7 +479,7 @@ async function cdown(){
   try{cmsg('A procurar...');const t=await ctok();
     const j=await sbf('/rest/v1/backups?select=data,updated_at',{},t);
     if(!j||!j.length)return cmsg('Ainda não há backup na nuvem.',1);
-    if(!confirm('Substituir os dados deste aparelho pelo backup de '+new Date(j[0].updated_at).toLocaleString('pt-PT')+'?'))return cmsg('');
+    if(!await yn('Substituir os dados deste aparelho pelo backup de '+new Date(j[0].updated_at).toLocaleString('pt-PT')+'?'))return cmsg('');
     localStorage.setItem(K,JSON.stringify(j[0].data));location.reload()}
   catch(e){cerr(e)}}
 function cdraw(){
