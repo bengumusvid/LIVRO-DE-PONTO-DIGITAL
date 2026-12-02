@@ -217,7 +217,7 @@ function faltasData(L){
 }
 function faltasCard(L){
   const F=faltasData(L),T={d:0,w:0,m:0,y:0},z=v=>v?'<b class="bad">'+v+'</b>':'0';
-  let h='<div class="card np"><div class="row"><b>Faltas por funcionário e período</b><span><input type="date" id="fr" value="'+F.ref+'"> <button class="g" data-a="fcsv">Exportar CSV</button></span></div>'
+  let h='<div class="card np"><div class="row"><b>Faltas por funcionário e período</b><span><input type="date" id="fr" value="'+F.ref+'"> <button class="g" data-a="fcsv">Exportar CSV</button> <button class="g" data-a="fpdf">Exportar PDF</button></span></div>'
     +'<div class="s" style="margin:6px 0">Dia '+fd(F.ref)+' · Semana '+fd(F.w1)+' a '+fd(F.w2)+' · Mês '+F.mo.slice(5)+'/'+F.yr+' · Ano '+F.yr+'</div>'
     +'<table class="ft"><tr><th>Nome</th><th>Período</th><th>Dia</th><th>Semana</th><th>Mês</th><th>Ano</th><th>Dias de falta no mês</th></tr>';
   F.rows.forEach((r,i)=>{['d','w','m','y'].forEach(k=>T[k]+=r[k]);
@@ -250,7 +250,7 @@ function renderAdmin(){
       +'<td><input type="time" data-r="'+rk+'|in" value="'+(r.in||'')+'"></td><td><input type="time" data-r="'+rk+'|out" value="'+(r.out||'')+'"></td>'
       +'<td>'+state(r)+'<div><select data-r="'+rk+'|st"><option value="">Automático</option><option value="F"'+(r.st==='F'?' selected':'')+'>Falta</option></select> <button class="g" data-a="delr" data-id="'+rk+'">×</button></div></td></tr>';}));
   h+='</table></div>';
-  if(M)h+='<div class="card row np"><button data-a="csv">Exportar CSV</button><button data-a="bk">Guardar cópia</button><label class="s">Restaurar cópia <input id="rs" type="file" accept=".json"></label></div>';
+  if(M)h+='<div class="card row np"><button data-a="csv">Exportar CSV</button><button data-a="ppdf">Exportar PDF (total)</button><button data-a="bk">Guardar cópia</button><label class="s">Restaurar cópia <input id="rs" type="file" accept=".json"></label></div>';
   if(M){
     h+='<div class="card np"><div class="row"><b>Textos do ecrã</b><button class="g" data-a="rst">Repor originais</button></div><div class="s" style="margin:6px 0">Altere qualquer palavra dos títulos e botões. A tabela de faltas é automática e não se edita.</div><div class="tg">'
       +Object.keys(LB).map(k=>'<label class="s">'+esc(LB[k])+'<input data-l="'+k+'" value="'+esc(L(k))+'" style="width:100%;box-sizing:border-box"></label>').join('')
@@ -268,6 +268,57 @@ function renderAdmin(){
   ['lg1','lg2'].forEach((id,i)=>{const el=$(id);if(el)el.onchange=ev=>{const f=ev.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const r=Math.min(1,220/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*r);c.height=Math.round(im.height*r);c.getContext('2d').drawImage(im,0,0,c.width,c.height);D.hdr['l'+(i+1)]=c.toDataURL('image/png');save();hdr();say('Logotipo guardado.')};im.src=URL.createObjectURL(f)}});
   if($('rs'))$('rs').onchange=ev=>{const f=ev.target.files[0];if(!f)return;const R=new FileReader();R.onload=()=>{try{D=JSON.parse(R.result);ensure();save();say('Cópia restaurada.');renderAdmin()}catch(x){say('Ficheiro inválido.',1)}};R.readAsText(f)};
 }
+
+
+/* ===== Exportar PDF (sem bibliotecas, funciona offline) ===== */
+function pdfTable(title,sub,heads,rows,W,fname,boldLast){
+  const PW=842,PH=595,M=30,LH=11,FS=9,PAD=3;
+  const cw=c=>{const n='il.,:;!|\' ()[]/',w='mwMW@',u=/[A-ZÀ-Ý0-9]/;return c===' '?.28:n.includes(c)?.27:w.includes(c)?.82:u.test(c)?.64:.52};
+  const tw=(t,b)=>[...t].reduce((a,c)=>a+cw(c),0)*FS*(b?1.06:1);
+  const clean=t=>String(t==null?'':t).replace(/[–—]/g,'-').replace(/[“”]/g,'"').replace(/[‘’]/g,"'").replace(/…/g,'...').replace(/[^\x20-\x7E\xA0-\xFF]/g,'?');
+  const wrap=(t,w,b)=>{t=clean(t);const out=[];t.split('\n').forEach(p=>{let cur='';p.split(' ').forEach(wd=>{
+      while(tw(wd,b)>w&&wd.length>1){let k=wd.length-1;while(k>1&&tw(wd.slice(0,k),b)>w)k--;if(cur){out.push(cur);cur=''}out.push(wd.slice(0,k));wd=wd.slice(k)}
+      const t2=cur?cur+' '+wd:wd;if(tw(t2,b)<=w||!cur)cur=t2;else{out.push(cur);cur=wd}});out.push(cur)});return out};
+  const esc=t=>t.replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)');
+  const xs=[M];W.forEach(w=>xs.push(xs[xs.length-1]+w));
+  const pages=[];let ops,y;
+  const newPage=()=>{ops=[];pages.push(ops);y=PH-M;
+    ops.push('BT /F2 14 Tf '+M+' '+y+' Td ('+esc(clean(title))+') Tj ET');y-=14;
+    ops.push('BT /F1 9 Tf '+M+' '+(y-3)+' Td ('+esc(clean(sub))+') Tj ET');y-=20;head()};
+  const cell=(i,lines,top,h,b)=>{lines.forEach((ln,j)=>ops.push('BT /'+(b?'F2':'F1')+' '+FS+' Tf '+(xs[i]+PAD)+' '+(top-PAD-FS-j*LH+2)+' Td ('+esc(ln)+') Tj ET'))};
+  const rowBox=(top,h,fill)=>{if(fill)ops.push(fill+' rg '+M+' '+(top-h)+' '+(xs[xs.length-1]-M)+' '+h+' re f 0 g');
+    ops.push('0.6 G 0.5 w '+M+' '+(top-h)+' '+(xs[xs.length-1]-M)+' '+h+' re S');xs.slice(1,-1).forEach(x=>ops.push(x+' '+(top-h)+' m '+x+' '+top+' l S'))};
+  const head=()=>{const L=heads.map((h,i)=>wrap(h,W[i]-2*PAD,1)),n=Math.max(...L.map(l=>l.length)),h=n*LH+2*PAD;
+    rowBox(y,h,'0.88 0.9 0.93');L.forEach((l,i)=>cell(i,l,y,h,1));y-=h};
+  newPage();
+  rows.forEach((r,ri)=>{const b=boldLast&&ri===rows.length-1,L=r.map((c,i)=>wrap(c,W[i]-2*PAD,b)),n=Math.max(...L.map(l=>l.length)),h=n*LH+2*PAD;
+    if(y-h<M+14)newPage();rowBox(y,h,b?'0.93 0.93 0.93':null);L.forEach((l,i)=>cell(i,l,y,h,b));y-=h});
+  if(!rows.length){ops.push('BT /F1 10 Tf '+M+' '+(y-14)+' Td (Sem registos.) Tj ET')}
+  const now=new Date(),stamp=ymd(now).split('-').reverse().join('/')+' '+String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+  pages.forEach((p,i)=>p.push('BT /F1 8 Tf '+M+' 16 Td (Gerado em '+stamp+') Tj ET BT /F1 8 Tf '+(PW-M-60)+' 16 Td (Pagina '+(i+1)+'/'+pages.length+') Tj ET'));
+  const O=[];O[1]='<</Type/Catalog/Pages 2 0 R>>';
+  const kids=pages.map((_,i)=>(5+i*2)+' 0 R').join(' ');
+  O[2]='<</Type/Pages/Kids['+kids+']/Count '+pages.length+'>>';
+  O[3]='<</Type/Font/Subtype/Type1/BaseFont/Helvetica/Encoding/WinAnsiEncoding>>';
+  O[4]='<</Type/Font/Subtype/Type1/BaseFont/Helvetica-Bold/Encoding/WinAnsiEncoding>>';
+  pages.forEach((p,i)=>{const c=p.join('\n');O[5+i*2]='<</Type/Page/Parent 2 0 R/MediaBox[0 0 '+PW+' '+PH+']/Resources<</Font<</F1 3 0 R/F2 4 0 R>>>>/Contents '+(6+i*2)+' 0 R>>';
+    O[6+i*2]='<</Length '+c.length+'>>\nstream\n'+c+'\nendstream'});
+  let out='%PDF-1.4\n',off=[];
+  for(let i=1;i<O.length;i++){off[i]=out.length;out+=i+' 0 obj\n'+O[i]+'\nendobj\n'}
+  const xr=out.length;out+='xref\n0 '+O.length+'\n0000000000 65535 f \n';
+  for(let i=1;i<O.length;i++)out+=String(off[i]).padStart(10,'0')+' 00000 n \n';
+  out+='trailer\n<</Size '+O.length+'/Root 1 0 R>>\nstartxref\n'+xr+'\n%%EOF';
+  const u=new Uint8Array(out.length);for(let i=0;i<out.length;i++)u[i]=out.charCodeAt(i)&255;
+  dlb(fname,new Blob([u],{type:'application/pdf'}));
+}
+function dlb(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href)},1500)}
+function presRows(){const R=[];Object.keys(D.rec).sort().forEach(k=>D.turnos.forEach(u=>{const r=D.rec[k][u.id];if(r)R.push([fd(k),en(u.esc),u.name,pn(r.emp),r.in||'',r.out||'',r.st==='F'?'Falta':r.out?'Presente':r.st==='S'?'Saida em falta':'Em servico'])}));return R}
+function faltasPdf(L){const F=faltasData(L),T={d:0,w:0,m:0,y:0},R=F.rows.map(r=>{['d','w','m','y'].forEach(k=>T[k]+=r[k]);return[r.name,r.per,r.d,r.w,r.m,r.y,r.days.length?r.days.join(', ')+'/'+F.mo.slice(5):'']});
+  R.push(['Total','',T.d,T.w,T.m,T.y,'']);
+  pdfTable('Faltas por funcionário e período','Dia '+fd(F.ref)+'  |  Semana '+fd(F.w1)+' a '+fd(F.w2)+'  |  Mês '+F.mo.slice(5)+'/'+F.yr+'  |  Ano '+F.yr,
+    ['Nome','Período','Dia','Semana','Mês','Ano','Dias de falta no mês'],R,[150,200,45,50,45,45,247],'faltas-'+F.ref+'.pdf',true)}
+function presPdf(){pdfTable('Relatório de presenças (total)','Todos os registos · '+D.escalas.map(E=>E.name).join(', '),
+    ['Dia','Escala','Turno','Nome','Entrada','Saída','Estado'],presRows(),[70,130,130,200,60,60,132],'presencas.pdf')}
 
 function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([type==='text/csv'?'\ufeff'+text:text],{type}));a.download=name;a.click()}
 
@@ -295,6 +346,8 @@ $('app').onclick=ev=>{
   if(a==='fcsv'){const F=faltasData(sc==='all'?D.escalas:D.escalas.filter(E=>E.id===sc));
     let c='Nome;Periodo;Dia '+F.ref+';Semana '+F.w1+' a '+F.w2+';Mes '+F.mo+';Ano '+F.yr+';Dias de falta no mes\n';
     F.rows.forEach(r=>c+=[r.name,r.per,r.d,r.w,r.m,r.y,r.days.join(' ')].join(';')+'\n');dl('faltas-'+F.ref+'.csv',c,'text/csv')}
+  if(a==='fpdf')faltasPdf(sc==='all'?D.escalas:D.escalas.filter(E=>E.id===sc));
+  if(a==='ppdf')presPdf();
   if(a==='bk')dl('copia-ponto-'+ymd(new Date())+'.json',JSON.stringify(D),'application/json');
   if(a==='savepins'&&sc==='all'){
     const v={};document.querySelectorAll('[data-pin]').forEach(i=>v[i.dataset.pin]=i.value.trim());
