@@ -6,7 +6,7 @@
 :root{--bg:#f5f6f8;--fg:#1c1e21;--card:#fff;--ac:#1f6feb;--ok:#1a7f37;--bad:#cf222e}
 @media(prefers-color-scheme:dark){:root{--bg:#15171a;--fg:#e6e8eb;--card:#1f2226;--ac:#58a6ff;--ok:#3fb950;--bad:#f85149}}
 body{margin:0;font:16px system-ui,sans-serif;background:var(--bg);color:var(--fg)}
-main{max-width:980px;margin:auto;padding:16px}
+main{max-width:1400px;margin:auto;padding:16px}
 .card{background:var(--card);border-radius:12px;padding:14px;margin:10px 0;overflow-x:auto}
 button,input,select{font:inherit;padding:7px 10px;border-radius:8px;border:1px solid #8886;background:var(--card);color:var(--fg)}
 button{background:var(--ac);color:#fff;border:0;cursor:pointer}
@@ -22,6 +22,11 @@ select{max-width:120px;padding:4px}
 .ph{border:2px dashed #8886;border-radius:8px;height:70px;display:flex;align-items:center;justify-content:center;font-size:.75rem;opacity:.6}
 .ht div{font-weight:700;text-transform:uppercase;font-size:.8rem;line-height:1.35}
 .ht div:first-child{text-decoration:underline}
+.tg{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:10px}.tg .card{margin:0}
+.g2{display:grid;grid-template-columns:1fr;gap:0 12px;align-items:start}
+table.ft{min-width:420px}table.ft td,table.ft th{font-size:1rem;padding:7px}
+@media(min-width:900px){.g2{grid-template-columns:1fr 1fr}main{padding:20px 28px}}
+@page{size:landscape;margin:10mm}
 @media print{.np,#msg{display:none!important}body{background:#fff;color:#000}}
 </style></head><body><main>
 <header id="hd" class="card hd"></header>
@@ -33,27 +38,14 @@ select{max-width:120px;padding:4px}
 const K='ponto_v2';
 const DN=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'],FN=['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado'],ND=['Soto','Muvuro','Chipiri','Chitatu','China','Chishanu','Mugobera'],ORD=[1,2,3,4,5,6,0];
 const HRS={t1:['Mangwanani','04:50','08:50','ndau'],t2:['Masikati','13:50','15:50','ndau'],t3:['Manhã','08:55','11:50','shona'],t4:['Tarde','15:55','18:50','shona'],t5:['Manhã','11:55','13:50','pt'],t6:['Noite','18:55','22:10','pt']};
-function def(){
-  const nm=['Ngrishe','Horácio','Mequissene','João Mateus','Gringo','Chimambo','Mbendana'];
-  const id=n=>'p'+nm.indexOf(n);
-  const m=['Ngrishe','Horácio','Mequissene','Ngrishe','Horácio','Ngrishe','João Mateus'];
-  const a=['Gringo','Chimambo','Horácio','Chimambo','Gringo','Mequissene','Mbendana'];
-  const week={t1:{},t2:{}};ORD.forEach((d,i)=>{week.t1[d]=id(m[i]);week.t2[d]=id(a[i])});
-  return{pin:'1234',tol:30,emps:nm.map((n,i)=>({id:'p'+i,name:n})),turnos:[],week,esc:{},rec:{},start:null,seen:0};
-}
+function def(){return{pin:'1234',tol:30,emps:[],turnos:[],week:{},esc:{},rec:{},start:null,seen:0}}
 function hours(D){Object.keys(HRS).forEach(id=>{const h=HRS[id];let u=D.turnos.find(x=>x.id===id);if(!u){u={id};D.turnos.push(u)}D.week[id]=D.week[id]||{};Object.assign(u,{esc:h[3],name:h[0],start:h[1],end:h[2],pre:30})})}
-function ptSeed(D){
-  const mm=['Horácio','Armando','Simone','Horácio','Armando','Arsénio','Armando'],nn=['Jechua','Timóteo','Mateus Mariano','Mandalaza','Ismael','Jechua','Horácio'];
-  const fp=n=>{let e=D.emps.find(x=>x.name===n&&!x.gone);if(!e){e={id:'p'+Math.random().toString(36).slice(2,8),name:n};D.emps.push(e)}return e.id};
-  ['2026-11-30','2026-12-01','2026-12-02','2026-12-03','2026-12-04','2026-12-05','2026-12-06'].forEach((k,i)=>{D.esc[k]=D.esc[k]||{};D.esc[k].t5=fp(mm[i]);D.esc[k].t6=fp(nn[i])});
-}
 let D;try{D=JSON.parse(localStorage.getItem(K))}catch(e){}
 D=D||def();
-if(!D.hdr)D.hdr={l1:'',l2:'',lines:['República de Moçambique','Gabinete de Informação','Delegação Provincial do Instituto de Comunicação Social de Manica','Rádio Comunitária Chipungumbira - Mossurize']};
+if(!D.hdr)D.hdr={l1:'',l2:'',lines:[]};
 if(!D.escalas)D.escalas=[{id:'ndau',name:'Ndau'},{id:'shona',name:'Shona'},{id:'pt',name:'Português'}];
 if(!D.pins)D.pins={ndau:'1111',shona:'2222',pt:'3333'};
 if(!D.v3){D.v3=1;hours(D)}
-if(!D.pt1){D.pt1=1;ptSeed(D)}
 D.turnos.forEach(u=>{if(!u.esc)u.esc='ndau';if(u.pre==null)u.pre=30});
 const save=()=>{try{localStorage.setItem(K,JSON.stringify(D))}catch(e){}};
 const p2=n=>String(n).padStart(2,'0');
@@ -69,15 +61,13 @@ const tu=e=>D.turnos.filter(u=>u.esc===e);
 const en=e=>(D.escalas.find(x=>x.id===e)||{name:'?'}).name;
 const inWin=(n,u)=>nm(n)>=mins(u.start)-D.tol&&nm(n)<mins(u.end)-u.pre;
 const outWin=(n,u)=>nm(n)>=mins(u.end)-u.pre&&nm(n)<=mins(u.end);
-function assigned(k,tid){
-  const v=D.esc[k]&&D.esc[k][tid];
-  if(v!==undefined)return v==='x'?'':v;
-  return (D.week[tid]||{})[new Date(k+'T00:00:00').getDay()]||'';
-}
-let sc=null,locked=false,lastMin=-1,moV=ymd(new Date()).slice(0,7),escV=D.escalas[0].id,wk=0;
+function assigned(k,tid){const v=D.esc[k]&&D.esc[k][tid];return v&&v!=='x'?v:''}
+let sc=null,locked=false,lastMin=-1,moV=ymd(new Date()).slice(0,7),escV=D.escalas[0].id,wk=0,fRef=ymd(new Date());
 function hdr(){
   const H=D.hdr,sl=k=>H[k]?'<img src="'+H[k]+'" alt="">':(sc==='all'?'<div class="ph">Logotipo</div>':'');
-  $('hd').innerHTML='<div>'+sl('l1')+'</div><div class="ht">'+H.lines.map(l=>'<div>'+esc(l)+'</div>').join('')+'</div><div>'+sl('l2')+'</div>';
+  const vazio=!H.lines.length&&!H.l1&&!H.l2;
+  $('hd').style.display=vazio&&sc!=='all'?'none':'';
+  $('hd').innerHTML='<div>'+sl('l1')+'</div><div class="ht">'+(H.lines.length?H.lines.map(l=>'<div>'+esc(l)+'</div>').join(''):(sc==='all'?'<div class="ph">Cabeçalho da instituição por preencher (secção Cabeçalho abaixo)</div>':''))+'</div><div>'+sl('l2')+'</div>';
 }
 function say(t,bad){const m=$('msg');m.hidden=!t;m.textContent=t||'';m.className='card '+(bad?'bad':'ok')}
 
@@ -86,14 +76,16 @@ function sync(){
   if(n.getTime()<D.seen-120000)locked=true;else{locked=false;D.seen=Math.max(D.seen,n.getTime())}
   if(!D.start)D.start=ymd(n);
   const t=ymd(n);
-  for(let d=new Date(D.start+'T00:00:00');ymd(d)<=t;d.setDate(d.getDate()+1)){
+  const ek=Object.keys(D.esc).sort()[0],from=ek&&ek<D.start?ek:D.start;
+  for(let d=new Date(from+'T00:00:00');ymd(d)<=t;d.setDate(d.getDate()+1)){
     const k=ymd(d);
     D.turnos.forEach(u=>{
-      const e=assigned(k,u.id);if(!e)return;
+      const e=assigned(k,u.id),r=D.rec[k]&&D.rec[k][u.id];
+      if(!e){if(r&&r.st==='F'&&!r.in)delete D.rec[k][u.id];return}
       if(!(k<t||nm(n)>mins(u.end)))return;
       D.rec[k]=D.rec[k]||{};
-      const r=D.rec[k][u.id];
       if(!r)D.rec[k][u.id]={emp:e,st:'F'};
+      else if(r.st==='F'&&!r.in)r.emp=e;
       else if(r.in&&!r.out&&!r.st)r.st='S';
     });
   }
@@ -143,8 +135,8 @@ function weekTable(eid,edit,off){
     h+='<tr><td><b>'+esc(u.name)+'</b> '+u.start.replace(':','H')+'<div class="s">até '+u.end.replace(':','H')+'</div></td>'+days.map(d=>{
       const k=ymd(d),e=assigned(k,u.id);
       if(!edit)return '<td>'+(e?esc(pn(e)):'')+'</td>';
-      const o=D.esc[k]&&D.esc[k][u.id],pd=(D.week[u.id]||{})[d.getDay()];
-      return '<td><select data-m="'+k+'|'+u.id+'"'+(sc!=='all'&&k<t?' disabled':'')+'>'+opts(o,'Padrão: '+(pd?pn(pd):'—'))+'</select></td>';
+      const o=D.esc[k]&&D.esc[k][u.id];
+      return '<td><select data-m="'+k+'|'+u.id+'"'+(sc!=='all'&&k<t?' disabled':'')+'>'+opts(o,'—')+'</select></td>';
     }).join('')+'</tr>';
   });
   return h+'</table>';
@@ -160,7 +152,7 @@ function render(){
   let h='<div class="card"><b>Folha de hoje: '+(open?'<span class="ok">aberta</span>':'<span class="bad">fechada</span>')+'</b></div>';
   if(locked)h+='<div class="card bad">Hora do aparelho incorreta. Marcações bloqueadas.</div>';
   D.escalas.forEach(E=>{
-    h+='<h3 style="margin:18px 0 0">Escala '+esc(E.name)+'</h3>';
+    h+='<h3 style="margin:18px 0 0">Escala '+esc(E.name)+'</h3><div class="tg">';
     tu(E.id).forEach(u=>{
       const e=assigned(t,u.id),r=(D.rec[t]||{})[u.id];
       h+='<div class="card"><div class="row"><div><b>'+esc(u.name)+'</b> <span class="s">'+u.start+'–'+u.end+'</span><div>'+(e?esc(pn(e)):'<span class="s">Sem escala hoje</span>')+'</div></div><div>'+state(r)+'</div></div>';
@@ -169,18 +161,55 @@ function render(){
         +'<button data-a="out" data-id="'+u.id+'" '+(!r||!r.in||r.out||r.st||!outWin(n,u)?'disabled':'')+'>Saída</button></span></div>';
       h+='</div>';
     });
-    h+='<div class="card">'+weekTable(E.id,false,0)+'</div>';
+    h+='</div><div class="card">'+weekTable(E.id,false,0)+'</div>';
   });
   A.innerHTML=h;
 }
 
+
+const fd=k=>k.slice(8)+'/'+k.slice(5,7)+'/'+k.slice(0,4);
+function faltasData(L){
+  const ref=fRef,d=new Date(ref+'T00:00:00'),
+    mon=new Date(d.getFullYear(),d.getMonth(),d.getDate()-((d.getDay()+6)%7)),
+    sun=new Date(mon.getFullYear(),mon.getMonth(),mon.getDate()+6),
+    w1=ymd(mon),w2=ymd(sun),mo=ref.slice(0,7),yr=ref.slice(0,4),P={},
+    ut=D.turnos.filter(u=>L.some(E=>E.id===u.esc)),lv=id=>live().some(e=>e.id===id);
+  const add=(e,u)=>{if(!e||e==='x')return null;const k=e+'|'+u.id;return P[k]=P[k]||{emp:e,u:u,d:0,w:0,m:0,y:0,days:[]}};
+  ut.forEach(u=>{
+    Object.keys(D.esc).forEach(k=>{const e=D.esc[k][u.id];if(lv(e))add(e,u)});
+  });
+  Object.keys(D.rec).sort().forEach(k=>ut.forEach(u=>{
+    const r=D.rec[k][u.id];if(!r)return;
+    const c=add(r.emp,u);if(!c||r.st!=='F')return;
+    if(k===ref)c.d++;
+    if(k>=w1&&k<=w2)c.w++;
+    if(k.startsWith(mo)){c.m++;c.days.push(k.slice(8))}
+    if(k.startsWith(yr))c.y++;
+  }));
+  const rows=Object.values(P).map(c=>Object.assign(c,{name:pn(c.emp),per:en(c.u.esc)+' · '+c.u.name+' '+c.u.start+'–'+c.u.end}));
+  rows.sort((x,y)=>x.name.localeCompare(y.name)||D.turnos.indexOf(x.u)-D.turnos.indexOf(y.u));
+  return{ref,w1,w2,mo,yr,rows};
+}
+function faltasCard(L){
+  const F=faltasData(L),T={d:0,w:0,m:0,y:0},z=v=>v?'<b class="bad">'+v+'</b>':'0';
+  let h='<div class="card np"><div class="row"><b>Faltas por funcionário e período</b><span><input type="date" id="fr" value="'+F.ref+'"> <button class="g" data-a="fcsv">Exportar CSV</button></span></div>'
+    +'<div class="s" style="margin:6px 0">Dia '+fd(F.ref)+' · Semana '+fd(F.w1)+' a '+fd(F.w2)+' · Mês '+F.mo.slice(5)+'/'+F.yr+' · Ano '+F.yr+'</div>'
+    +'<table class="ft"><tr><th>Nome</th><th>Período</th><th>Dia</th><th>Semana</th><th>Mês</th><th>Ano</th><th>Dias de falta no mês</th></tr>';
+  F.rows.forEach((r,i)=>{['d','w','m','y'].forEach(k=>T[k]+=r[k]);
+    let span=0;if(!i||F.rows[i-1].emp!==r.emp){while(F.rows[i+span]&&F.rows[i+span].emp===r.emp)span++}
+    h+='<tr>'+(span?'<td'+(span>1?' rowspan="'+span+'"':'')+'>'+esc(r.name)+'</td>':'')+'<td style="text-align:left">'+esc(r.per)+'</td><td>'+z(r.d)+'</td><td>'+z(r.w)+'</td><td>'+z(r.m)+'</td><td>'+z(r.y)+'</td><td class="s" style="text-align:left">'+(r.days.length?r.days.join(', ')+'/'+F.mo.slice(5):'')+'</td></tr>'});
+  h+='<tr><th style="text-align:left" colspan="2">Total</th><th>'+T.d+'</th><th>'+T.w+'</th><th>'+T.m+'</th><th>'+T.y+'</th><th></th></tr></table>'
+    +'<div class="s" style="margin-top:6px">A tabela forma-se sozinha a partir dos nomes nas escalas: cada pessoa aparece em todos os períodos (turnos e línguas) em que está escalada. Quando há nome na escala e a pessoa não marca a entrada, a falta entra aqui sozinha no fim do turno.</div></div>';
+  return h;
+}
+
 function renderAdmin(){
   const M=sc==='all',L=M?D.escalas:D.escalas.filter(E=>E.id===sc),eid=M?escV:sc;
-  let h='<div class="card"><div class="row"><b>Pessoas</b><button data-a="addp">+ Pessoa</button></div>';
+  let h='<div class="g2"><div class="card"><div class="row"><b>Pessoas</b><button data-a="addp">+ Pessoa</button></div>';
   live().forEach(e=>h+='<div class="row"><span>'+esc(e.name)+'</span>'+(M?'<button class="g" data-a="delp" data-id="'+e.id+'">Remover</button>':'')+'</div>');
-  h+='</div>';
+  h+='</div>';if(!M)h+='</div>';
   if(M){
-    h+='<div class="card np"><b>Cabeçalho</b><div class="row" style="margin-top:8px"><label class="s">Logotipo à esquerda <input id="lg1" type="file" accept="image/*"></label><button class="g" data-a="rl1">Remover</button></div><div class="row" style="margin-top:8px"><label class="s">Logotipo à direita <input id="lg2" type="file" accept="image/*"></label><button class="g" data-a="rl2">Remover</button></div><textarea data-h="1" rows="5" style="width:100%;margin-top:8px;box-sizing:border-box;font:inherit">'+esc(D.hdr.lines.join('\n'))+'</textarea><div class="s">Uma linha de texto por linha do cabeçalho.</div></div>';
+    h+='<div class="card np"><b>Cabeçalho da instituição</b> <span class="s">(só o chefe geral preenche)</span><div class="row" style="margin-top:8px"><label class="s">Logotipo à esquerda <input id="lg1" type="file" accept="image/*"></label><button class="g" data-a="rl1">Remover</button></div><div class="row" style="margin-top:8px"><label class="s">Logotipo à direita <input id="lg2" type="file" accept="image/*"></label><button class="g" data-a="rl2">Remover</button></div><textarea data-h="1" rows="5" style="width:100%;margin-top:8px;box-sizing:border-box;font:inherit">'+esc(D.hdr.lines.join('\n'))+'</textarea><div class="s">Uma linha de texto por linha do cabeçalho.</div></div></div>';
     h+='<div class="card"><div class="row"><b>Turnos</b></div><table><tr><th>Escala</th><th>Nome</th><th>Início</th><th>Fim</th><th>Saída abre (min antes do fim)</th></tr>';
     D.turnos.forEach(u=>h+='<tr><td>'+esc(en(u.esc))+'</td><td><input data-t="'+u.id+'|name" value="'+esc(u.name)+'"></td><td><input type="time" data-t="'+u.id+'|start" value="'+u.start+'"></td><td><input type="time" data-t="'+u.id+'|end" value="'+u.end+'"></td><td><input type="number" min="0" style="width:70px" data-t="'+u.id+'|pre" value="'+u.pre+'"></td></tr>');
     h+='</table></div>';
@@ -188,24 +217,27 @@ function renderAdmin(){
   h+='<div class="card"><div class="row np"><b>Escala '+(M?'<select id="ev" style="max-width:none">'+D.escalas.map(E=>'<option value="'+E.id+'"'+(E.id===escV?' selected':'')+'>'+esc(E.name)+'</option>').join('')+'</select>':esc(en(eid)))+'</b>'
     +'<span><button class="g" data-a="wp">◀</button> <button class="g" data-a="w0">Esta semana</button> <button class="g" data-a="wn">▶</button></span></div>'
     +weekTable(eid,true,wk)
-    +'<div class="row np" style="margin-top:8px"><span class="s">Escolha o nome em cada dia. "Padrão" segue o padrão semanal.</span><span><button class="g" data-a="cp">Copiar semana anterior</button> <button class="g" data-a="pr">Imprimir</button></span></div></div>';
-  h+='<details class="card np"><summary><b>Padrão semanal (repete todas as semanas)</b></summary>';
-  L.forEach(E=>{h+='<table style="margin-top:8px"><tr><th>'+esc(E.name)+'</th>'+ORD.map(d=>'<th>'+DN[d]+'</th>').join('')+'</tr>';
-    tu(E.id).forEach(u=>h+='<tr><td>'+esc(u.name)+'</td>'+ORD.map(d=>'<td><select data-w="'+u.id+'|'+d+'">'+opts((D.week[u.id]||{})[d],'—')+'</select></td>').join('')+'</tr>');
-    h+='</table>'});
-  h+='</details><div class="card np"><div class="row"><b>Histórico</b><input id="mo" type="month" value="'+moV+'"></div><table><tr><th>Dia</th><th>Turno</th><th>Nome</th><th>Ent.</th><th>Saí.</th><th>Estado</th></tr>';
+    +'<div class="row np" style="margin-top:8px"><span class="s">Escolha o nome em cada dia. Nada é preenchido automaticamente.</span><span><button class="g" data-a="cp">Copiar semana anterior</button> <button class="g" data-a="pr">Imprimir</button></span></div></div>';
+  h+=faltasCard(L)+'<div class="card np"><div class="row"><b>Histórico</b><input id="mo" type="month" value="'+moV+'"></div><table><tr><th>Dia</th><th>Turno</th><th>Nome</th><th>Ent.</th><th>Saí.</th><th>Estado</th></tr>';
   Object.keys(D.rec).filter(k=>k.startsWith(moV)).sort().reverse().forEach(k=>D.turnos.filter(u=>L.some(E=>E.id===u.esc)).forEach(u=>{
     const r=D.rec[k][u.id];if(r)h+='<tr><td>'+k.slice(8)+'</td><td>'+esc(en(u.esc)+' · '+u.name)+'</td><td>'+esc(pn(r.emp))+'</td><td>'+(r.in||'')+'</td><td>'+(r.out||'')+'</td><td>'+state(r)+'</td></tr>';}));
   h+='</table></div>';
-  if(M)h+='<div class="card row np"><button data-a="csv">Exportar CSV</button><button data-a="bk">Guardar cópia</button><label class="s">Restaurar cópia <input id="rs" type="file" accept=".json"></label><button class="g" data-a="pin">Mudar PINs</button></div>';
+  if(M)h+='<div class="card row np"><button data-a="csv">Exportar CSV</button><button data-a="bk">Guardar cópia</button><label class="s">Restaurar cópia <input id="rs" type="file" accept=".json"></label></div>';
+  if(M){
+    h+='<div class="card np"><b>Definições · PINs</b><table style="min-width:0;margin-top:8px"><tr><td>Chefe geral (coordenador)</td><td><input type="password" inputmode="numeric" autocomplete="off" data-pin="geral" value="'+esc(D.pin)+'"></td></tr>'
+      +D.escalas.map(E=>'<tr><td>Chefe da escala '+esc(E.name)+'</td><td><input type="password" inputmode="numeric" autocomplete="off" data-pin="'+E.id+'" value="'+esc(D.pins[E.id]||'')+'"></td></tr>').join('')
+      +'</table><div class="row" style="margin-top:8px"><label class="s"><input type="checkbox" id="shp"> Mostrar PINs</label><button data-a="savepins">Guardar PINs</button></div><div class="s">Mínimo 4 caracteres e cada PIN diferente dos outros. O PIN do chefe geral dá acesso a tudo.</div></div>';
+  }
   $('app').innerHTML=h;
   if($('ev'))$('ev').onchange=e=>{escV=e.target.value;renderAdmin()};
+  if($('fr'))$('fr').onchange=e=>{fRef=e.target.value||fRef;renderAdmin()};
   $('mo').onchange=e=>{moV=e.target.value||moV;renderAdmin()};
+  if($('shp'))$('shp').onchange=e=>document.querySelectorAll('[data-pin]').forEach(i=>i.type=e.target.checked?'text':'password');
   ['lg1','lg2'].forEach((id,i)=>{const el=$(id);if(el)el.onchange=ev=>{const f=ev.target.files[0];if(!f)return;const im=new Image();im.onload=()=>{const r=Math.min(1,220/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*r);c.height=Math.round(im.height*r);c.getContext('2d').drawImage(im,0,0,c.width,c.height);D.hdr['l'+(i+1)]=c.toDataURL('image/png');save();hdr();say('Logotipo guardado.')};im.src=URL.createObjectURL(f)}});
   if($('rs'))$('rs').onchange=ev=>{const f=ev.target.files[0];if(!f)return;const R=new FileReader();R.onload=()=>{try{D=JSON.parse(R.result);save();say('Cópia restaurada.');renderAdmin()}catch(x){say('Ficheiro inválido.',1)}};R.readAsText(f)};
 }
 
-function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click()}
+function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([type==='text/csv'?'\ufeff'+text:text],{type}));a.download=name;a.click()}
 
 $('app').onclick=ev=>{
   const b=ev.target.closest('button');if(!b)return;
@@ -226,9 +258,17 @@ $('app').onclick=ev=>{
   if(a==='addp'){const n=(prompt('Nome da pessoa:')||'').trim();if(n){D.emps.push({id:'p'+Date.now(),name:n});save();renderAdmin()}}
   if(a==='delp'&&confirm('Remover pessoa? O histórico fica guardado.')){D.emps.find(e=>e.id===id).gone=1;Object.values(D.week).forEach(w=>{for(const d in w)if(w[d]===id)w[d]=''});save();renderAdmin()}
   if(a==='csv'){let c='Dia;Escala;Turno;Nome;Entrada;Saida;Estado\n';Object.keys(D.rec).sort().forEach(k=>D.turnos.forEach(u=>{const r=D.rec[k][u.id];if(r)c+=[k,en(u.esc),u.name,pn(r.emp),r.in||'',r.out||'',r.st==='F'?'Falta':r.out?'Presente':r.st==='S'?'Saida em falta':'Em servico'].join(';')+'\n'}));dl('presencas.csv',c,'text/csv')}
+  if(a==='fcsv'){const F=faltasData(sc==='all'?D.escalas:D.escalas.filter(E=>E.id===sc));
+    let c='Nome;Periodo;Dia '+F.ref+';Semana '+F.w1+' a '+F.w2+';Mes '+F.mo+';Ano '+F.yr+';Dias de falta no mes\n';
+    F.rows.forEach(r=>c+=[r.name,r.per,r.d,r.w,r.m,r.y,r.days.join(' ')].join(';')+'\n');dl('faltas-'+F.ref+'.csv',c,'text/csv')}
   if(a==='bk')dl('copia-ponto-'+ymd(new Date())+'.json',JSON.stringify(D),'application/json');
-  if(a==='pin'){const w=(prompt('Qual PIN mudar? geral, ndau, shona ou pt')||'').trim().toLowerCase();
-    if(w==='geral'||D.pins[w]!==undefined){const p=prompt('Novo PIN:');if(p){if(w==='geral')D.pin=p;else D.pins[w]=p;save();say('PIN alterado.')}}else if(w)say('Nome inválido.',1)}
+  if(a==='savepins'&&sc==='all'){
+    const v={};document.querySelectorAll('[data-pin]').forEach(i=>v[i.dataset.pin]=i.value.trim());
+    const L=Object.values(v);
+    if(L.some(x=>x.length<4))return say('Cada PIN precisa de pelo menos 4 caracteres.',1);
+    if(new Set(L).size!==L.length)return say('Os PINs têm de ser todos diferentes.',1);
+    D.pin=v.geral;D.escalas.forEach(E=>D.pins[E.id]=v[E.id]);save();say('PINs guardados.');renderAdmin();
+  }
 };
 $('app').onchange=ev=>{
   const t=ev.target,s=t.dataset;
