@@ -155,7 +155,7 @@ function opts(sel,first){
 function weekTable(eid,edit,off){
   const n=new Date(),t=ymd(n);
   const days=[0,1,2,3,4,5,6].map(i=>new Date(n.getFullYear(),n.getMonth(),n.getDate()-((n.getDay()+6)%7)+7*off+i));
-  let h='<table><tr><th>'+esc(L('horas'))+'</th>'+days.map(d=>'<th>'+esc(D.fn[d.getDay()])+(eid==='pt'?'':'<div class="s">'+esc(D.nd[d.getDay()])+'</div>')+'</th>').join('')+'</tr><tr><th>'+esc(L('datas'))+'</th>'
+  let h='<table><tr><th>'+esc(L('horas'))+'</th>'+days.map(d=>'<th>'+esc(D.fn[d.getDay()])+(eid==='pt'||(D.escalas.find(x=>x.id===eid)||{}).nl?'':'<div class="s">'+esc(D.nd[d.getDay()])+'</div>')+'</th>').join('')+'</tr><tr><th>'+esc(L('datas'))+'</th>'
     +days.map(d=>'<th'+(ymd(d)===t?' class="ok"':'')+'>'+p2(d.getDate())+'/'+p2(d.getMonth()+1)+'/'+d.getFullYear()+'</th>').join('')+'</tr>';
   tu(eid).forEach(u=>{
     h+='<tr><td><b>'+esc(u.name)+'</b> '+u.start.replace(':','H')+'<div class="s">até '+u.end.replace(':','H')+'</div></td>'+days.map(d=>{
@@ -237,9 +237,9 @@ function renderAdmin(){
   if(M){
     h+='<div class="card np"><b>Cabeçalho da instituição</b> <span class="s">(só o chefe geral preenche)</span><div class="row" style="margin-top:8px"><label class="s">Logotipo do topo <input id="lg1" type="file" accept="image/*"></label><button class="g" data-a="rl1">Remover</button></div><div class="row" style="margin-top:8px"><label class="s">Logotipo ao lado (opcional) <input id="lg2" type="file" accept="image/*"></label><button class="g" data-a="rl2">Remover</button></div><textarea data-h="1" rows="5" style="width:100%;margin-top:8px;box-sizing:border-box;font:inherit">'+esc(D.hdr.lines.join('\n'))+'</textarea><div class="s">Uma linha de texto por linha do cabeçalho.</div></div></div>';
   }
-  h+='<div class="card"><div class="row"><b>Turnos</b></div>'+(M?'<div class="row np" style="margin:8px 0;justify-content:flex-start">'+D.escalas.map(E=>'<label class="s">Nome da escala <input data-en="'+E.id+'" value="'+esc(E.name)+'" style="width:130px"></label>').join('')+'</div>':'')+'<table><tr><th>Escala</th><th>Nome</th><th>Início</th><th>Fim</th><th>Saída abre (min antes do fim)</th></tr>';
-  D.turnos.filter(u=>LL.some(E=>E.id===u.esc)).forEach(u=>h+='<tr><td>'+esc(en(u.esc))+'</td><td><input data-t="'+u.id+'|name" value="'+esc(u.name)+'"></td><td><input type="time" data-t="'+u.id+'|start" value="'+u.start+'"></td><td><input type="time" data-t="'+u.id+'|end" value="'+u.end+'"></td><td><input type="number" min="0" style="width:70px" data-t="'+u.id+'|pre" value="'+u.pre+'"></td></tr>');
-  h+='</table></div>';
+  h+='<div class="card"><div class="row"><b>Turnos</b></div>'+(M?'<div class="row np" style="margin:8px 0;justify-content:flex-start">'+D.escalas.map(E=>'<label class="s">Nome da escala <input data-en="'+E.id+'" value="'+esc(E.name)+'" style="width:130px"></label>').join('')+'</div>':'')+'<table><tr><th>Escala</th><th>Nome</th><th>Início</th><th>Fim</th><th>Saída abre (min antes do fim)</th><th></th></tr>';
+  D.turnos.filter(u=>LL.some(E=>E.id===u.esc)).forEach(u=>h+='<tr><td>'+esc(en(u.esc))+'</td><td><input data-t="'+u.id+'|name" value="'+esc(u.name)+'"></td><td><input type="time" data-t="'+u.id+'|start" value="'+u.start+'"></td><td><input type="time" data-t="'+u.id+'|end" value="'+u.end+'"></td><td><input type="number" min="0" style="width:70px" data-t="'+u.id+'|pre" value="'+u.pre+'"></td><td><button class="g" data-a="delt" data-id="'+u.id+'">×</button></td></tr>');
+  h+='</table><div class="row np" style="margin-top:8px;justify-content:flex-start">'+LL.map(E=>'<button class="g" data-a="addt" data-id="'+E.id+'">+ Turno'+(M?' ('+esc(E.name)+')':'')+'</button>').join('')+(M?'<button data-a="adde">+ Escala</button>'+D.escalas.map(E=>'<button class="g" data-a="dele" data-id="'+E.id+'">Remover escala '+esc(E.name)+'</button>').join(''):'')+'</div></div>';
   h+='<div class="card"><div class="row np"><b>Escala '+(M?'<select id="ev" style="max-width:none">'+D.escalas.map(E=>'<option value="'+E.id+'"'+(E.id===escV?' selected':'')+'>'+esc(E.name)+'</option>').join('')+'</select>':esc(en(eid)))+'</b>'
     +'<span><button class="g" data-a="wp">◀</button> <button class="g" data-a="w0">Esta semana</button> <button class="g" data-a="wn">▶</button></span></div>'
     +weekTable(eid,true,wk)
@@ -341,6 +341,31 @@ $('app').onclick=ev=>{
       tu(eid).forEach(u=>{const v=assigned(kp,u.id);if(v){D.esc[k]=D.esc[k]||{};D.esc[k][u.id]=v}})}
     save();renderAdmin();
   }
+  if(a==='addt'){const E=D.escalas.find(x=>x.id===id);if(!E)return;
+    const n=(prompt('Nome do turno (ex.: Manhã):')||'').trim();if(!n)return;
+    const st=(prompt('Hora de início (HH:MM):','08:00')||'').trim(),en2=(prompt('Hora de fim (HH:MM):','12:00')||'').trim();
+    const ok=x=>/^([01]\d|2[0-3]):[0-5]\d$/.test(x);
+    if(!ok(st)||!ok(en2)||mins(en2)<=mins(st))return say('Horas inválidas. Use HH:MM e o fim depois do início.',1);
+    const nid='t'+Date.now();D.turnos.push({id:nid,esc:id,name:n,start:st,end:en2,pre:30});D.week[nid]={};
+    save();sync();say('Turno adicionado. Pode alterar os horários na tabela.');renderAdmin()}
+  if(a==='delt'){const u=D.turnos.find(x=>x.id===id);if(!u)return;
+    if(!confirm('Remover o turno "'+u.name+'"? Os registos e a escala deste turno também serão apagados. Exporte o CSV antes, se precisar.'))return;
+    D.turnos=D.turnos.filter(x=>x.id!==id);delete D.week[id];
+    Object.keys(D.rec).forEach(k=>{delete D.rec[k][id];if(!Object.keys(D.rec[k]).length)delete D.rec[k]});
+    Object.keys(D.esc).forEach(k=>{if(D.esc[k])delete D.esc[k][id]});
+    save();sync();renderAdmin()}
+  if(a==='adde'&&sc==='all'){const n=(prompt('Nome da nova escala:')||'').trim();if(!n)return;
+    const nid='e'+Date.now(),nl=!confirm('Mostrar também os dias da semana na língua local nesta escala? OK = sim, Cancelar = não');
+    let pin;do{pin=String(1000+Math.floor(Math.random()*9000))}while(pin===D.pin||Object.values(D.pins).includes(pin));
+    D.escalas.push({id:nid,name:n,nl});D.pins[nid]=pin;
+    const tid='t'+Date.now()+'x';D.turnos.push({id:tid,esc:nid,name:'Turno 1',start:'08:00',end:'12:00',pre:30});D.week[tid]={};
+    escV=nid;save();sync();say('Escala criada com o PIN '+pin+'. Mude-o em Definições · PINs.');renderAdmin()}
+  if(a==='dele'&&sc==='all'){
+    if(D.escalas.length<2)return say('Tem de existir pelo menos uma escala.',1);
+    if(tu(id).length)return say('Remova primeiro os turnos desta escala.',1);
+    if(!confirm('Remover esta escala?'))return;
+    D.escalas=D.escalas.filter(x=>x.id!==id);delete D.pins[id];if(escV===id)escV=D.escalas[0].id;
+    save();sync();renderAdmin()}
   if(a==='addp'){const n=(prompt('Nome da pessoa:')||'').trim();if(n){D.emps.push({id:'p'+Date.now(),name:n});save();renderAdmin()}}
   if(a==='delp'&&confirm('Remover pessoa? O histórico fica guardado.')){D.emps.find(e=>e.id===id).gone=1;Object.values(D.week).forEach(w=>{for(const d in w)if(w[d]===id)w[d]=''});save();renderAdmin()}
   if(a==='csv'){let c='Dia;Escala;Turno;Nome;Entrada;Saida;Estado\n';Object.keys(D.rec).sort().forEach(k=>D.turnos.forEach(u=>{const r=D.rec[k][u.id];if(r)c+=[k,en(u.esc),u.name,pn(r.emp),r.in||'',r.out||'',r.st==='F'?'Falta':r.out?'Presente':r.st==='S'?'Saida em falta':'Em servico'].join(';')+'\n'}));dl('presencas.csv',c,'text/csv')}
