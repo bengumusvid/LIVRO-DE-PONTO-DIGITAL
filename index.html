@@ -49,6 +49,7 @@ table.ft{min-width:420px}table.ft td,table.ft th{font-size:1rem;padding:7px}
 <div class="row np"><div><div id="clock"></div><div id="day" class="s"></div></div><button id="adm" class="g">Chefe</button></div>
 <div id="msg" class="card" hidden></div>
 <div id="app"></div>
+<div id="cloud" class="card np" hidden></div>
 </main>
 <script>
 const K='ponto_v2';
@@ -170,7 +171,7 @@ function weekTable(eid,edit,off){
 function render(){
   const n=new Date(),t=ymd(n),A=$('app');
   $('day').textContent=n.toLocaleDateString('pt-PT',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
-  hdr();
+  hdr();cloudShow();
   $('adm').textContent=sc?'Voltar':'Chefe';
   if(sc)return renderAdmin();
   const open=D.turnos.some(u=>assigned(t,u.id)&&inWin(n,u));
@@ -387,6 +388,59 @@ function tick(){
   $('clock').textContent=p2(n.getHours())+':'+p2(n.getMinutes())+':'+p2(n.getSeconds());
   if(n.getMinutes()!==lastMin){lastMin=n.getMinutes();sync();if(!sc)render()}
 }
+
+/* ===== Nuvem (Supabase) - só usa internet quando se clica nos botões ===== */
+const SB_URL='https://lbjvdugasuzprrliikns.supabase.co',SB_KEY='sb_publishable_JqMDlObBFlfrxmimtrplfA_wrZTxw-m',CK='ponto_cloud';
+let CS=null;try{CS=JSON.parse(localStorage.getItem(CK))}catch(e){}
+const cmsg=(t,bad)=>{const m=$('cm');if(m){m.textContent=t||'';m.className='s '+(bad?'bad':'ok')}};
+const cerr=e=>cmsg(navigator.onLine?e.message:'Sem internet. Tente mais tarde.',1);
+async function sbf(path,o,tok){
+  o=o||{};
+  const h=Object.assign({apikey:SB_KEY,'Content-Type':'application/json'},tok?{Authorization:'Bearer '+tok}:{},o.headers);
+  const r=await fetch(SB_URL+path,Object.assign({},o,{headers:h}));
+  let j=null;try{j=await r.json()}catch(e){}
+  if(!r.ok)throw new Error((j&&(j.msg||j.error_description||j.message||j.error))||('Erro '+r.status));
+  return j}
+function csave(j){CS={at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000-60000,uid:j.user.id,email:j.user.email};
+  try{localStorage.setItem(CK,JSON.stringify(CS))}catch(e){}}
+async function ctok(){
+  if(!CS)throw new Error('Entre primeiro.');
+  if(Date.now()>CS.exp){
+    try{csave(await sbf('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:CS.rt})}))}
+    catch(e){if(navigator.onLine){CS=null;try{localStorage.removeItem(CK)}catch(x){}cdraw()}throw e}}
+  return CS.at}
+async function cauth(up){
+  const email=$('ce').value.trim(),password=$('cp').value;
+  if(!email||password.length<6)return cmsg('Indique o e-mail e uma senha com 6 ou mais caracteres.',1);
+  try{cmsg('A ligar...');
+    const j=await sbf(up?'/auth/v1/signup':'/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password})});
+    if(!j.access_token)return cmsg('Conta criada. Confirme o e-mail e depois clique em Entrar.');
+    csave(j);cdraw();cmsg('Ligado.')}
+  catch(e){cerr(e)}}
+async function cup(){
+  try{cmsg('A enviar...');const t=await ctok();
+    await sbf('/rest/v1/backups?on_conflict=user_id',{method:'POST',headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:JSON.stringify({user_id:CS.uid,data:D,updated_at:new Date().toISOString()})},t);
+    cmsg('Backup enviado em '+new Date().toLocaleString('pt-PT')+'.')}
+  catch(e){cerr(e)}}
+async function cdown(){
+  try{cmsg('A procurar...');const t=await ctok();
+    const j=await sbf('/rest/v1/backups?select=data,updated_at',{},t);
+    if(!j||!j.length)return cmsg('Ainda não há backup na nuvem.',1);
+    if(!confirm('Substituir os dados deste aparelho pelo backup de '+new Date(j[0].updated_at).toLocaleString('pt-PT')+'?'))return cmsg('');
+    localStorage.setItem(K,JSON.stringify(j[0].data));location.reload()}
+  catch(e){cerr(e)}}
+function cdraw(){
+  const b=$('cb');if(!b)return;
+  b.innerHTML=CS
+    ?'<div class="s">Ligado como '+esc(CS.email)+'</div><div class="row" style="justify-content:flex-start;margin-top:6px"><button id="cu">Enviar backup</button><button id="cd" class="g">Restaurar backup</button><button id="co" class="g">Sair</button></div>'
+    :'<div class="row" style="justify-content:flex-start;margin-top:6px"><input id="ce" type="email" placeholder="E-mail" autocomplete="username"><input id="cp" type="password" placeholder="Senha" autocomplete="current-password"><button id="cl">Entrar</button><button id="cn" class="g">Criar conta</button></div>';
+  if(CS){$('cu').onclick=cup;$('cd').onclick=cdown;$('co').onclick=()=>{CS=null;try{localStorage.removeItem(CK)}catch(e){}cdraw();cmsg('')}}
+  else{$('cl').onclick=()=>cauth(false);$('cn').onclick=()=>cauth(true)}}
+function cloudShow(){
+  const c=$('cloud');if(!c)return;
+  if(!c.dataset.i){c.dataset.i=1;c.innerHTML='<b>Nuvem (backup)</b> <span class="s">precisa de internet; o resto funciona sem</span><div id="cb"></div><div id="cm" class="s"></div>';cdraw()}
+  c.hidden=sc!=='all'}
+if('serviceWorker' in navigator&&location.protocol.startsWith('http'))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 const AH='91ac8abb582d1562ab2041eba0abea1161a3bab9414eebdacd53b8f3a2976b5f',AS='livro-de-ponto-v1';
 async function hsh(p){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(p),'PBKDF2',false,['deriveBits']);
   const b=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:new TextEncoder().encode(AS),iterations:100000},k,256);
