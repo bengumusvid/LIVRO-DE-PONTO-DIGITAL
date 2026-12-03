@@ -79,7 +79,7 @@ table.ft{min-width:420px}table.ft td,table.ft th{font-size:1rem;padding:7px}
 #admp .dlg{background:var(--card);border-radius:16px;padding:20px;width:100%;max-width:380px;max-height:90vh;overflow:auto}
 #admp .dlg h3{margin:0 0 10px}#admp .dlg label{display:block;margin:8px 0 2px;font-size:.9rem;color:var(--mut)}
 #admp .dlg p{margin:6px 0}
-</style></head><body><div id="cover" role="button" aria-label="Entrar"><div id="lock" hidden><div class="s" style="color:#fff;opacity:.9;margin-bottom:8px">Aparelho não autorizado. Escreva o seu e-mail e o código de ativação.</div><input id="ace" type="email" autocomplete="email" placeholder="E-mail (obrigatório)"><input id="acc" type="password" autocomplete="off" placeholder="Código de ativação"><button type="button" id="actb">Ativar aparelho</button><div id="accm" style="color:#ffd7d7;margin-top:8px;min-height:1.2em"></div><div class="s" style="color:#fff;opacity:.7;margin-top:6px">Administrador: e-mail e senha.</div></div><button type="button" id="ent" hidden>Entrar</button><button type="button" id="inst" hidden style="position:absolute;bottom:4vh;background:#fff;color:#0a4a82;font-size:.95rem;padding:9px 22px;border-radius:999px;border:0">Instalar no ecrã</button></div><main>
+</style></head><body><div id="cover" role="button" aria-label="Entrar"><div id="lock" hidden><div class="s" style="color:#fff;opacity:.9;margin-bottom:8px">Aparelho não autorizado. Escreva o seu e-mail e o código de ativação.</div><input id="ace" type="email" autocomplete="email" placeholder="E-mail (obrigatório)"><input id="acc" type="password" autocomplete="off" placeholder="Código de ativação"><button type="button" id="actb">Ativar aparelho</button><div id="accm" style="color:#ffd7d7;margin-top:8px;min-height:1.2em"></div></div><button type="button" id="ent" hidden>Entrar</button><button type="button" id="inst" hidden style="position:absolute;bottom:4vh;background:#fff;color:#0a4a82;font-size:.95rem;padding:9px 22px;border-radius:999px;border:0">Instalar no ecrã</button></div><main>
 <header id="hd" class="card hd"></header>
 <div class="row np"><div><div id="clock"></div><div id="day" class="s"></div></div><button id="adm" class="g">Chefe</button></div>
 <div id="msg" class="card" hidden></div>
@@ -493,7 +493,7 @@ function tick(){
 }
 
 /* ===== Nuvem (Supabase) - só usa internet quando se clica nos botões ===== */
-const SB_URL='https://lbjvdugasuzprrliikns.supabase.co',SB_KEY='sb_publishable_JqMDlObBFlfrxmimtrplfA_wrZTxw-m',CK='ponto_cloud',ADM='horacioeduardo1111@gmail.com';
+const SB_URL='https://lbjvdugasuzprrliikns.supabase.co',SB_KEY='sb_publishable_JqMDlObBFlfrxmimtrplfA_wrZTxw-m',CK='ponto_cloud';
 let CS=null;try{CS=JSON.parse(localStorage.getItem(CK))}catch(e){}
 const cmsg=(t,bad)=>{const m=$('cm');if(m){m.textContent=t||'';m.className='s '+(bad?'bad':'ok')}};
 const cerr=e=>cmsg(navigator.onLine?e.message:'Sem internet. Tente mais tarde.',1);
@@ -576,12 +576,7 @@ async function tryAct(){
   const m=$('accm'),now=Date.now();let f=0,u=0;
   const em=$('ace').value.trim().toLowerCase(),code=$('acc').value.trim();
   if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){m.textContent='Escreva o seu e-mail (obrigatório).';$('ace').focus();return}
-  if(!code){m.textContent=em===ADM?'Escreva a senha do administrador.':'Escreva o código de ativação.';return}
-  if(em===ADM){
-    m.textContent='A entrar...';
-    try{await window.admLogin(em,code);$('acc').value='';m.textContent='';window.openAdmin()}
-    catch(e){m.textContent=navigator.onLine?'E-mail ou senha do administrador errados.':'Sem internet.'}
-    return}
+  if(!code){m.textContent='Escreva o código de ativação.';return}
   try{f=+localStorage.getItem('ponto_f')||0;u=+localStorage.getItem('ponto_u')||0}catch(e){}
   if(now<u){m.textContent='Muitas tentativas. Aguarde '+Math.ceil((u-now)/1000)+' s.';return}
   if(!(window.crypto&&crypto.subtle)){m.textContent='Abra o link por https (endereço do site).';return}
@@ -589,7 +584,8 @@ async function tryAct(){
   if((await hsh(code))===AH){ok=true;try{localStorage.setItem('ponto_auth',AH)}catch(e){}}
   else{m.textContent='A verificar...';
     try{j=await licCheck(code,em)}catch(e){m.textContent=navigator.onLine?'Não foi possível verificar. Tente outra vez.':'Sem internet. Ligue-se à internet para ativar.';return}
-    if(j&&j.ok){ok=true;try{localStorage.setItem(LK,JSON.stringify({c:code,u:j.valido_ate,n:j.nome,e:em}))}catch(e){}}}
+    if(j&&j.ok){ok=true;try{localStorage.setItem(LK,JSON.stringify({c:code,u:j.valido_ate,n:j.nome,e:em}))}catch(e){}}
+    else if(j&&j.motivo==='codigo'&&window.admTry&&await window.admTry(em,code)){$('acc').value='';m.textContent='';window.openAdmin();return}}
   if(ok){try{localStorage.setItem('ponto_em',em);localStorage.removeItem('ponto_f');localStorage.removeItem('ponto_u');localStorage.removeItem(MK)}catch(e){}
     $('acc').value='';m.textContent='';unlock();if(j){licBg();setInterval(licBg,3600000)}}
   else if(j&&(j.motivo==='cancelado'||j.motivo==='expirado')){m.textContent=licMsg(j);$('acc').value=''}
@@ -622,13 +618,14 @@ async function sbf(path,o,tok){
   let j=null;try{j=await r.json()}catch(e){}
   if(!r.ok)throw new Error((j&&(j.msg||j.error_description||j.message||j.error))||('Erro '+r.status));
   return j}
-function saveS(j){S={at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000-60000,email:j.user.email};
+function saveS(j){S={at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000-60000,email:j.user.email,adm:!!(S&&S.adm)};
   try{localStorage.setItem(SK,JSON.stringify(S))}catch(e){}}
 async function tok(){
   if(!S)throw new Error('Entre primeiro.');
   if(Date.now()>S.exp){try{saveS(await sbf('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:S.rt})}))}
     catch(e){sair();throw e}}
   return S.at}
+async function souAdm(){const r=await sbf('/rest/v1/rpc/sou_admin',{method:'POST',body:'{}'},S.at);if(r===true){S.adm=true;try{localStorage.setItem(SK,JSON.stringify(S))}catch(e){}return true}return false}
 function sair(){S=null;try{localStorage.removeItem(SK)}catch(e){}$('main').hidden=true;$('login').hidden=false}
 
 function dlg(title,fields,o){o=o||{};return new Promise(res=>{
@@ -741,14 +738,14 @@ $('q').oninput=draw;$('out').onclick=sair;$('fechar').onclick=$('lfechar').oncli
 async function entrar(){
   const email=$('le').value.trim().toLowerCase(),password=$('lp').value;$('lm').textContent='';
   if(!email||!password)return;
-  if(email!==ADM){$('lm').textContent='Esta conta não é de administrador.';return}
-  try{$('lm').textContent='A ligar...';saveS(await sbf('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password})}));
+  try{$('lm').textContent='A ligar...';S=null;saveS(await sbf('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password})}));
+    if(!(await souAdm())){sair();$('lm').textContent='Esta conta não é de administrador.';return}
     $('lp').value='';$('lm').textContent='';abrir()}
   catch(e){$('lm').textContent=navigator.onLine?e.message:'Sem internet.'}}
 $('lb').onclick=entrar;$('lp').onkeydown=e=>{if(e.key==='Enter')entrar()};
 async function abrir(){$('login').hidden=true;$('main').hidden=false;try{await load()}catch(e){say(navigator.onLine?e.message:'Sem internet.',1)}}
-window.admLogin=async(email,password)=>{saveS(await sbf('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password})}))};
-window.openAdmin=()=>{document.getElementById('admp').hidden=false;if(S&&S.email&&S.email.toLowerCase()===ADM)abrir();else{$('main').hidden=true;$('login').hidden=false;$('le').value=ADM}};
+window.admTry=async(email,password)=>{try{S=null;saveS(await sbf('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password})}));if(await souAdm())return true}catch(e){}sair();return false};
+window.openAdmin=()=>{document.getElementById('admp').hidden=false;if(S&&S.adm)abrir();else{$('main').hidden=true;$('login').hidden=false}};
 })();
 if(location.hash==='#admin')window.openAdmin();
 (function(){
