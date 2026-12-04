@@ -87,10 +87,10 @@ table.ft{min-width:420px}table.ft td,table.ft th{font-size:1rem;padding:7px}
 </main>
 <div id="admp" hidden><div class="w">
 <div id="adlogin" class="card" style="max-width:380px;margin:40px auto">
-  <h1>Administração</h1>
-  <div class="s" style="margin-bottom:10px">Livro de ponto Digital · acesso do administrador</div>
+  <h1>Entrar</h1>
+  <div class="s" style="margin-bottom:10px">Livro de ponto Digital</div>
   <input id="adle" type="email" placeholder="E-mail" autocomplete="username" style="margin-bottom:8px">
-  <input id="adlp" type="password" placeholder="Senha" autocomplete="current-password" style="margin-bottom:10px">
+  <input id="adlp" type="password" placeholder="Código ou senha" autocomplete="current-password" style="margin-bottom:10px">
   <div class="row"><button id="adlb" class="p">Entrar</button><button id="adlfechar">Fechar</button></div>
   <div id="adlm" class="s bad" style="margin-top:8px;min-height:1.2em"></div>
 </div>
@@ -739,15 +739,16 @@ async function entrar(){
   const email=$('le').value.trim().toLowerCase(),password=$('lp').value;$('lm').textContent='';
   if(!email||!password)return;
   try{$('lm').textContent='A ligar...';S=null;saveS(await sbf('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password})}));
-    if(!(await souAdm())){sair();$('lm').textContent='Esta conta não é de administrador.';return}
+    if(!(await souAdm())){sair();$('lm').textContent='E-mail ou senha incorretos.';return}
     $('lp').value='';$('lm').textContent='';abrir()}
-  catch(e){$('lm').textContent=navigator.onLine?e.message:'Sem internet.'}}
+  catch(e){console.error(e);$('lm').textContent=navigator.onLine?'E-mail ou senha incorretos.':'Sem internet.'}}
 $('lb').onclick=entrar;$('lp').onkeydown=e=>{if(e.key==='Enter')entrar()};
 async function abrir(){$('login').hidden=true;$('main').hidden=false;try{await load()}catch(e){say(navigator.onLine?e.message:'Sem internet.',1)}}
 window.admTry=async(email,password)=>{try{S=null;saveS(await sbf('/auth/v1/token?grant_type=password',{method:'POST',body:JSON.stringify({email,password})}));if(await souAdm())return true}catch(e){}sair();return false};
 window.openAdmin=()=>{document.getElementById('admp').hidden=false;if(S&&S.adm)abrir();else{$('main').hidden=true;$('login').hidden=false}};
 })();
 if(location.hash==='#admin')window.openAdmin();
+(function(){let n=0,t=0;$('clock').addEventListener('click',()=>{const w=Date.now();if(w-t>3000)n=0;t=w;if(++n>=5){n=0;window.openAdmin()}})})();
 (function(){
   let a=null,L=null,lm='';
   try{a=localStorage.getItem('ponto_auth');L=JSON.parse(localStorage.getItem(LK));lm=localStorage.getItem(MK)||''}catch(e){}
