@@ -79,9 +79,9 @@ table.ft{min-width:420px}table.ft td,table.ft th{font-size:1rem;padding:7px}
 #admp .dlg{background:var(--card);border-radius:16px;padding:20px;width:100%;max-width:380px;max-height:90vh;overflow:auto}
 #admp .dlg h3{margin:0 0 10px}#admp .dlg label{display:block;margin:8px 0 2px;font-size:.9rem;color:var(--mut)}
 #admp .dlg p{margin:6px 0}
-</style></head><body><div id="cover" role="button" aria-label="Entrar"><div id="lock" hidden><div class="s" style="color:#fff;opacity:.9;margin-bottom:8px">Aparelho não autorizado. Escreva o seu e-mail e o código de ativação.</div><input id="ace" type="email" autocomplete="email" placeholder="E-mail (obrigatório)"><input id="acc" type="password" autocomplete="off" placeholder="Código de ativação"><button type="button" id="actb">Ativar aparelho</button><div id="accm" style="color:#ffd7d7;margin-top:8px;min-height:1.2em"></div></div><button type="button" id="ent" hidden>Entrar</button><button type="button" id="inst" hidden style="position:absolute;bottom:4vh;background:#fff;color:#0a4a82;font-size:.95rem;padding:9px 22px;border-radius:999px;border:0">Instalar no ecrã</button></div><main>
+</style></head><body><div id="cover" role="button" aria-label="Entrar"><div id="lock" hidden><div class="s" style="color:#fff;opacity:.9;margin-bottom:8px">Aparelho não autorizado. Escreva o seu e-mail e o código de ativação.</div><input id="ace" type="email" autocomplete="email" placeholder="E-mail (obrigatório)"><input id="acc" type="password" autocomplete="off" placeholder="Código de ativação"><button type="button" id="actb">Ativar aparelho</button> <button type="button" id="lng2" title="Language">EN</button><div id="accm" style="color:#ffd7d7;margin-top:8px;min-height:1.2em"></div></div><button type="button" id="ent" hidden>Entrar</button><button type="button" id="inst" hidden style="position:absolute;bottom:4vh;background:#fff;color:#0a4a82;font-size:.95rem;padding:9px 22px;border-radius:999px;border:0">Instalar no ecrã</button></div><main>
 <header id="hd" class="card hd"></header>
-<div class="row np"><div><div id="clock"></div><div id="day" class="s"></div></div><button id="adm" class="g">Chefe</button></div>
+<div class="row np"><div><div id="clock"></div><div id="day" class="s"></div></div><span class="row" style="gap:6px"><button id="lng" class="g" type="button" title="Language" style="min-width:48px">EN</button><button id="adm" class="g">Chefe</button></span></div>
 <div id="msg" class="card" hidden></div>
 <div id="app"></div>
 </main>
@@ -109,6 +109,8 @@ table.ft{min-width:420px}table.ft td,table.ft th{font-size:1rem;padding:7px}
   <div id="admsg" class="s"></div>
 </div></div></div>
 <script>
+let LANG='pt';try{LANG=localStorage.getItem('ponto_lang')==='en'?'en':'pt'}catch(e){}
+const LOC=()=>LANG==='en'?'en-GB':'pt-PT';
 const K='ponto_v2';
 const DN=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'],FN=['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado'],ND=['Soto','Muvuro','Chipiri','Chitatu','China','Chishanu','Mugobera'],ORD=[1,2,3,4,5,6,0];
 const HRS={t1:['Mangwanani','04:50','08:50','ndau'],t2:['Masikati','13:50','15:50','ndau'],t3:['Manhã','08:55','11:50','shona'],t4:['Tarde','15:55','18:50','shona'],t5:['Manhã','11:55','13:50','pt'],t6:['Noite','18:55','22:10','pt']};
@@ -248,7 +250,7 @@ function weekTable(eid,edit,off){
 
 function render(){
   const n=new Date(),t=ymd(n),A=$('app');
-  $('day').textContent=n.toLocaleDateString('pt-PT',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  $('day').textContent=n.toLocaleDateString(LOC(),{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   hdr();cloudShow();
   $('adm').textContent=sc?'Voltar':'Chefe';
   if(sc)return renderAdmin();
@@ -351,6 +353,7 @@ function renderAdmin(){
 
 /* ===== Exportar PDF (sem bibliotecas, funciona offline) ===== */
 function pdfTable(title,sub,heads,rows,W,fname,boldLast){
+  if(LANG==='en'&&window.TR){title=TR(title);sub=TR(sub);heads=heads.map(h=>TR(h));rows=rows.map(r=>r.map(c=>typeof c==='string'?TR(c):c))}
   const PW=842,PH=595,M=30,LH=11,FS=9,PAD=3;
   const cw=c=>{const n='il.,:;!|\' ()[]/',w='mwMW@',u=/[A-ZÀ-Ý0-9]/;return c===' '?.28:n.includes(c)?.27:w.includes(c)?.82:u.test(c)?.64:.52};
   const tw=(t,b)=>[...t].reduce((a,c)=>a+cw(c),0)*FS*(b?1.06:1);
@@ -372,9 +375,9 @@ function pdfTable(title,sub,heads,rows,W,fname,boldLast){
   newPage();
   rows.forEach((r,ri)=>{const b=boldLast&&ri===rows.length-1,L=r.map((c,i)=>wrap(c,W[i]-2*PAD,b)),n=Math.max(...L.map(l=>l.length)),h=n*LH+2*PAD;
     if(y-h<M+14)newPage();rowBox(y,h,b?'0.93 0.93 0.93':null);L.forEach((l,i)=>cell(i,l,y,h,b));y-=h});
-  if(!rows.length){ops.push('BT /F1 10 Tf '+M+' '+(y-14)+' Td (Sem registos.) Tj ET')}
+  if(!rows.length){ops.push('BT /F1 10 Tf '+M+' '+(y-14)+' Td ('+(LANG==='en'?'No records.':'Sem registos.')+') Tj ET')}
   const now=new Date(),stamp=ymd(now).split('-').reverse().join('/')+' '+String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
-  pages.forEach((p,i)=>p.push('BT /F1 8 Tf '+M+' 16 Td (Gerado em '+stamp+') Tj ET BT /F1 8 Tf '+(PW-M-60)+' 16 Td (Pagina '+(i+1)+'/'+pages.length+') Tj ET'));
+  pages.forEach((p,i)=>p.push('BT /F1 8 Tf '+M+' 16 Td ('+(LANG==='en'?'Generated on ':'Gerado em ')+stamp+') Tj ET BT /F1 8 Tf '+(PW-M-60)+' 16 Td ('+(LANG==='en'?'Page ':'Pagina ')+(i+1)+'/'+pages.length+') Tj ET'));
   const O=[];O[1]='<</Type/Catalog/Pages 2 0 R>>';
   const kids=pages.map((_,i)=>(5+i*2)+' 0 R').join(' ');
   O[2]='<</Type/Pages/Kids['+kids+']/Count '+pages.length+'>>';
@@ -391,7 +394,8 @@ function pdfTable(title,sub,heads,rows,W,fname,boldLast){
   dlb(fname,new Blob([u],{type:'application/pdf'}));
 }
 function dlb(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{a.remove();URL.revokeObjectURL(a.href)},1500)}
-function presRows(){const R=[];Object.keys(D.rec).sort().forEach(k=>D.turnos.forEach(u=>{const r=D.rec[k][u.id];if(r)R.push([fd(k),en(u.esc),u.name,pn(r.emp),r.in||'',r.out||'',r.st==='F'?'Falta':r.out?'Presente':r.st==='S'?'Saida em falta':'Em servico'])}));return R}
+const stx=x=>LANG==='en'?({'Falta':'Absent','Presente':'Present','Saida em falta':'Check-out missing','Em servico':'On duty'}[x]||x):x;
+function presRows(){const R=[];Object.keys(D.rec).sort().forEach(k=>D.turnos.forEach(u=>{const r=D.rec[k][u.id];if(r)R.push([fd(k),en(u.esc),u.name,pn(r.emp),r.in||'',r.out||'',stx(r.st==='F'?'Falta':r.out?'Presente':r.st==='S'?'Saida em falta':'Em servico')])}));return R}
 function faltasPdf(L){const F=faltasData(L),T={d:0,w:0,m:0,y:0},R=F.rows.map(r=>{['d','w','m','y'].forEach(k=>T[k]+=r[k]);return[r.name,r.per,r.d,r.w,r.m,r.y,r.days.length?r.days.join(', ')+'/'+F.mo.slice(5):'']});
   R.push(['Total','',T.d,T.w,T.m,T.y,'']);
   pdfTable('Faltas por funcionário e período','Dia '+fd(F.ref)+'  |  Semana '+fd(F.w1)+' a '+fd(F.w2)+'  |  Mês '+F.mo.slice(5)+'/'+F.yr+'  |  Ano '+F.yr,
@@ -399,7 +403,7 @@ function faltasPdf(L){const F=faltasData(L),T={d:0,w:0,m:0,y:0},R=F.rows.map(r=>
 function presPdf(){pdfTable('Relatório de presenças (total)','Todos os registos · '+D.escalas.map(E=>E.name).join(', '),
     ['Dia','Escala','Turno','Nome','Entrada','Saída','Estado'],presRows(),[70,130,130,200,60,60,132],'presencas.pdf')}
 
-function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([type==='text/csv'?'\ufeff'+text:text],{type}));a.download=name;a.click()}
+function dl(name,text,type){/* texto já na língua escolhida */const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([type==='text/csv'?'\ufeff'+text:text],{type}));a.download=name;a.click()}
 
 $('app').onclick=async ev=>{
   const b=ev.target.closest('button');if(!b)return;
@@ -446,9 +450,9 @@ $('app').onclick=async ev=>{
     save();sync();renderAdmin()}
   if(a==='addp'){const n=((await ask('Nome da pessoa:'))||'').trim();if(n){D.emps.push({id:'p'+Date.now(),name:n});save();renderAdmin()}}
   if(a==='delp'&&await yn('Remover pessoa? O histórico fica guardado.')){D.emps.find(e=>e.id===id).gone=1;Object.values(D.week).forEach(w=>{for(const d in w)if(w[d]===id)w[d]=''});save();renderAdmin()}
-  if(a==='csv'){let c='Dia;Escala;Turno;Nome;Entrada;Saida;Estado\n';Object.keys(D.rec).sort().forEach(k=>D.turnos.forEach(u=>{const r=D.rec[k][u.id];if(r)c+=[k,en(u.esc),u.name,pn(r.emp),r.in||'',r.out||'',r.st==='F'?'Falta':r.out?'Presente':r.st==='S'?'Saida em falta':'Em servico'].join(';')+'\n'}));dl('presencas.csv',c,'text/csv')}
+  if(a==='csv'){let c=LANG==='en'?'Day;Schedule;Shift;Name;Check-in;Check-out;Status\n':'Dia;Escala;Turno;Nome;Entrada;Saida;Estado\n';Object.keys(D.rec).sort().forEach(k=>D.turnos.forEach(u=>{const r=D.rec[k][u.id];if(r)c+=[k,en(u.esc),u.name,pn(r.emp),r.in||'',r.out||'',stx(r.st==='F'?'Falta':r.out?'Presente':r.st==='S'?'Saida em falta':'Em servico')].join(';')+'\n'}));dl('presencas.csv',c,'text/csv')}
   if(a==='fcsv'){const F=faltasData(sc==='all'?D.escalas:D.escalas.filter(E=>E.id===sc));
-    let c='Nome;Periodo;Dia '+F.ref+';Semana '+F.w1+' a '+F.w2+';Mes '+F.mo+';Ano '+F.yr+';Dias de falta no mes\n';
+    let c=LANG==='en'?'Name;Period;Day '+F.ref+';Week '+F.w1+' to '+F.w2+';Month '+F.mo+';Year '+F.yr+';Absence days in the month\n':'Nome;Periodo;Dia '+F.ref+';Semana '+F.w1+' a '+F.w2+';Mes '+F.mo+';Ano '+F.yr+';Dias de falta no mes\n';
     F.rows.forEach(r=>c+=[r.name,r.per,r.d,r.w,r.m,r.y,r.days.join(' ')].join(';')+'\n');dl('faltas-'+F.ref+'.csv',c,'text/csv')}
   if(a==='fpdf')faltasPdf(sc==='all'?D.escalas:D.escalas.filter(E=>E.id===sc));
   if(a==='ppdf')presPdf();
@@ -594,6 +598,50 @@ async function tryAct(){
     m.textContent=w?'Muitas tentativas. Aguarde '+(w/1000)+' s.':'Código errado.';$('acc').value=''}
 }
 $('actb').onclick=tryAct;$('ace').onkeydown=$('acc').onkeydown=e=>{if(e.key==='Enter')tryAct()};
+/* ===== Línguas: Português / English ===== */
+(function(){
+const EX={"Chefe": "Supervisor", "Voltar": "Back", "Entrar": "Enter", "Ativar aparelho": "Activate device", "Instalar no ecrã": "Add to home screen", "Cancelar": "Cancel", "Sim": "Yes", "Não": "No", "Livro de ponto Digital": "Digital Attendance Book", "Livro de Ponto": "Digital Attendance Book", "Aparelho não autorizado. Escreva o seu e-mail e o código de ativação.": "Device not authorised. Enter your e-mail and activation code.", "E-mail (obrigatório)": "E-mail (required)", "Código de ativação": "Activation code", "Código ou senha": "Code or password", "Folha de hoje": "Today's sheet", "aberta": "open", "fechada": "closed", "Escala": "Schedule", "Sem escala hoje": "Not scheduled today", "Entrada": "Check-in", "Saída": "Check-out", "Horas": "Hours", "Datas": "Dates", "Falta": "Absent", "Presente": "Present", "Em serviço": "On duty", "Saída em falta": "Check-out missing", "Domingo": "Sunday", "Segunda-feira": "Monday", "Terça-feira": "Tuesday", "Quarta-feira": "Wednesday", "Quinta-feira": "Thursday", "Sexta-feira": "Friday", "Sábado": "Saturday", "Manhã": "Morning", "Tarde": "Afternoon", "Noite": "Night", "Turno 1": "Shift 1", "Português": "Portuguese", "Padrão": "Default", "Ninguém": "Nobody", "Logotipo": "Logo", "Pessoas": "People", "+ Pessoa": "+ Person", "Remover": "Remove", "Turnos": "Shifts", "Turno": "Shift", "Nome": "Name", "Início": "Start", "Fim": "End", "Período": "Period", "Dia": "Day", "Semana": "Week", "Mês": "Month", "Ano": "Year", "Total": "Total", "Histórico": "History", "Ent.": "In", "Saí.": "Out", "Estado": "Status", "Automático": "Automatic", "Exportar CSV": "Export CSV", "Exportar PDF": "Export PDF", "Exportar PDF (total)": "Export PDF (total)", "Guardar cópia": "Save backup", "Restaurar cópia": "Restore backup", "Imprimir": "Print", "Esta semana": "This week", "Copiar semana anterior": "Copy previous week", "+ Escala": "+ Schedule", "Guardar PINs": "Save PINs", "Mostrar PINs": "Show PINs", "Repor originais": "Restore defaults", "Textos do ecrã": "Screen texts", "Definições · PINs": "Settings · PINs", "Chefe geral (coordenador)": "General supervisor (coordinator)", "Cabeçalho da instituição": "Institution header", "(só o chefe geral preenche)": "(only the general supervisor fills this in)", "Dias da semana (português / língua local)": "Days of the week (Portuguese / local language)", "Faltas por funcionário e período": "Absences by employee and period", "Dias de falta no mês": "Absence days in the month", "Saída abre (min antes do fim)": "Check-out opens (min before end)", "Relatório de presenças (total)": "Attendance report (total)", "Uma linha de texto por linha do cabeçalho.": "One line of text per header line.", "Cabeçalho da instituição por preencher (secção Cabeçalho abaixo)": "Institution header not filled in (see the Header section below)", "A tabela forma-se sozinha a partir dos nomes nas escalas: cada pessoa aparece em todos os períodos (turnos e línguas) em que está escalada. Quando há nome na escala e a pessoa não marca a entrada, a falta entra aqui sozinha no fim do turno.": "The table builds itself from the names in the schedules: each person appears in every period (shifts and languages) they are scheduled for. When a name is in the schedule and the person does not check in, the absence is added here automatically at the end of the shift.", "Escolha o nome em cada dia. Nada é preenchido automaticamente.": "Choose the name for each day. Nothing is filled in automatically.", "Altere qualquer palavra dos títulos e botões. A tabela de faltas é automática e não se edita.": "Change any word in the titles and buttons. The absence table is automatic and cannot be edited.", "Mínimo 4 caracteres e cada PIN diferente dos outros. O PIN do chefe geral dá acesso a tudo.": "Minimum 4 characters and each PIN different from the others. The general supervisor PIN gives access to everything.", "A hora do aparelho recuou. Marcação bloqueada: avise o chefe.": "The device clock went back. Marking blocked: tell the supervisor.", "Hora do aparelho incorreta. Marcações bloqueadas.": "Device clock is incorrect. Marking blocked.", "Já tem registo neste turno.": "You already have a record in this shift.", "Marque primeiro a entrada.": "Check in first.", "A saída já foi marcada.": "Check-out already marked.", "Turno terminado.": "Shift ended.", "Logotipo guardado.": "Logo saved.", "Cópia restaurada.": "Backup restored.", "Ficheiro inválido.": "Invalid file.", "Repor os textos originais?": "Restore the original texts?", "Apagar este registo? Se houver nome na escala, a falta volta a aparecer.": "Delete this record? If there is a name in the schedule, the absence will show again.", "Copiar a escala da semana anterior para esta semana?": "Copy the previous week's schedule to this week?", "Nome do turno (ex.: Manhã):": "Shift name (e.g. Morning):", "Hora de início (HH:MM):": "Start time (HH:MM):", "Hora de fim (HH:MM):": "End time (HH:MM):", "Horas inválidas. Use HH:MM e o fim depois do início.": "Invalid times. Use HH:MM and the end after the start.", "Turno adicionado. Pode alterar os horários na tabela.": "Shift added. You can change the times in the table.", "Nome da nova escala:": "New schedule name:", "Mostrar também os dias da semana na língua local nesta escala?": "Also show the days of the week in the local language for this schedule?", "Tem de existir pelo menos uma escala.": "There must be at least one schedule.", "Remova primeiro os turnos desta escala.": "Remove this schedule's shifts first.", "Remover esta escala?": "Remove this schedule?", "Nome da pessoa:": "Person name:", "Remover pessoa? O histórico fica guardado.": "Remove person? The history is kept.", "Cada PIN precisa de pelo menos 4 caracteres.": "Each PIN needs at least 4 characters.", "Os PINs têm de ser todos diferentes.": "All PINs must be different.", "PINs guardados.": "PINs saved.", "PIN errado.": "Wrong PIN.", "Escreva o seu e-mail (obrigatório).": "Enter your e-mail (required).", "Escreva o código de ativação.": "Enter the activation code.", "A verificar...": "Checking...", "Código errado.": "Wrong code.", "Sem internet. Ligue-se à internet para ativar.": "No internet. Connect to the internet to activate.", "Não foi possível verificar. Tente outra vez.": "Could not verify. Try again.", "Abra o link por https (endereço do site).": "Open the link over https (the site address).", "Acesso cancelado. Contacte o fornecedor da app.": "Access cancelled. Contact the app provider.", "A subscrição terminou ou não foi possível verificar. Ligue-se à internet e tente outra vez.": "The subscription has ended or could not be verified. Connect to the internet and try again.", "E-mail ou senha incorretos.": "Incorrect e-mail or password.", "Sem internet.": "No internet.", "Saida em falta": "Check-out missing", "Em servico": "On duty", "Todos os registos": "All records", "Sem registos.": "No records.", "Esta conta não é de administrador.": "This account is not an administrator."};
+const SUB=[["Entrada só a partir das ", "Check-in only allowed from "], ["Entrada encerrada às ", "Check-in closed at "], [": entrada às ", ": check-in at "], [": saída às ", ": check-out at "], ["Saída só a partir das ", "Check-out only allowed from "], [" (abre às ", " (opens at "], ["Remover o turno \"", "Remove the shift \""], ["\"? Os registos e a escala deste turno também serão apagados. Exporte o CSV antes, se precisar.", "\"? This shift's records and schedule will also be deleted. Export the CSV first if needed."], ["Escala criada com o PIN ", "Schedule created with PIN "], [". Mude-o em Definições · PINs.", ". Change it in Settings · PINs."], ["Chefe da escala ", "Schedule supervisor "], ["Nome da escala ", "Schedule name "], ["+ Turno", "+ Shift"], ["Remover escala ", "Remove schedule "], ["Logotipo do topo ", "Top logo "], ["Logotipo ao lado (opcional) ", "Side logo (optional) "], ["Restaurar cópia ", "Restore backup "], ["Muitas tentativas. Aguarde ", "Too many attempts. Wait "], ["A subscrição terminou em ", "The subscription ended on "], [". Contacte o fornecedor para renovar.", ". Contact the provider to renew."], ["Todos os registos · ", "All records · "], ["Escala ", "Schedule "], ["Backup enviado em ", "Backup sent on "],["Folha de hoje","Today's sheet"],["Sem escala hoje","Not scheduled today"],["Saída em falta","Check-out missing"],["Em serviço","On duty"],["Entrada","Check-in"],["Saída","Check-out"],["Presente","Present"],["Falta","Absent"],["Português","Portuguese"],["até ","until "]].sort((a,b)=>b[0].length-a[0].length);
+const esc2=t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+const SUBR=SUB.map(p=>[new RegExp((/^[A-Za-zÀ-ÿ]/.test(p[0])?'(?<![A-Za-zÀ-ÿ])':'')+esc2(p[0])+(/[A-Za-zÀ-ÿ]$/.test(p[0])?'(?![A-Za-zÀ-ÿ])':''),'g'),p[1]]);
+const RXR=[[/Dia (\S+)(\s*[·|]\s*)Semana (\S+) a (\S+)(\s*[·|]\s*)Mês (\S+)(\s*[·|]\s*)Ano (\S+)/g,'Day $1$2Week $3 to $4$5Month $6$7Year $8']];
+function tr(s){
+  const k=s.trim();if(!k)return s;
+  const i=s.indexOf(k),lead=s.slice(0,i),trail=s.slice(i+k.length);
+  if(Object.prototype.hasOwnProperty.call(EX,k))return lead+EX[k]+trail;
+  let r=s;SUBR.forEach(p=>{r=r.replace(p[0],p[1])});RXR.forEach(p=>{r=r.replace(p[0],p[1])});return r}
+window.TR=tr;
+const OT=new WeakMap(),TT=new WeakMap(),OA=new WeakMap(),AT=['placeholder','title','aria-label','alt'];
+const skip=n=>{for(let e=n.nodeType===1?n:n.parentNode;e;e=e.parentNode){if(e.nodeType===1){const t=e.tagName;if(t==='SCRIPT'||t==='STYLE'||t==='TEXTAREA'||t==='NOSCRIPT'||e.id==='admp'||e.id==='lng'||e.id==='lng2')return true}}return false};
+function doText(n){
+  let o=OT.get(n);
+  if(o===undefined||(n.data!==TT.get(n)&&n.data!==o)){o=n.data;OT.set(n,o)}
+  const t=LANG==='en'?tr(o):o;TT.set(n,t);if(n.data!==t)n.data=t}
+function doAttrs(el){
+  if(el.id==='lng'||el.id==='lng2')return;
+  AT.forEach(a=>{if(!el.hasAttribute(a))return;
+    let m=OA.get(el);if(!m){m={};OA.set(el,m)}
+    if(!(a in m)||(el.getAttribute(a)!==m[a]&&el.getAttribute(a)!==m['_'+a])){m[a]=el.getAttribute(a)}
+    const t=LANG==='en'?tr(m[a]):m[a];m['_'+a]=t;if(el.getAttribute(a)!==t)el.setAttribute(a,t)})}
+function walk(root){
+  if(!root||skip(root))return;
+  if(root.nodeType===3){doText(root);return}
+  if(root.nodeType!==1)return;
+  doAttrs(root);
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_ELEMENT|NodeFilter.SHOW_TEXT);
+  let n;while((n=w.nextNode())){if(n.nodeType===3){if(!skip(n))doText(n)}else if(!skip(n))doAttrs(n)}}
+function btn(){const t=LANG==='en'?'PT':'EN';['lng','lng2'].forEach(i=>{const b=document.getElementById(i);if(b)b.textContent=t})}
+window.setLang=function(l){
+  LANG=l==='en'?'en':'pt';try{localStorage.setItem('ponto_lang',LANG)}catch(e){}
+  document.documentElement.lang=LANG;btn();
+  try{if(typeof render==='function'&&typeof booted!=='undefined'&&booted)render()}catch(e){}
+  walk(document.body);
+  document.title=LANG==='en'?'Digital Attendance Book':'Livro de Ponto'};
+new MutationObserver(ms=>{ms.forEach(m=>m.addedNodes.forEach(n=>walk(n)))}).observe(document.body,{childList:true,subtree:true});
+['lng','lng2'].forEach(i=>{const b=document.getElementById(i);if(b)b.onclick=e=>{e.stopPropagation();setLang(LANG==='en'?'pt':'en')}});
+document.documentElement.lang=LANG;btn();
+if(LANG==='en'){walk(document.body);document.title='Digital Attendance Book'}
+})();
 /* ===== Painel do administrador ===== */
 (function(){
 const SK='adm_sess';
